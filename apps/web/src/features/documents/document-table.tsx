@@ -1,7 +1,5 @@
-import Link from "next/link";
-
 import { ArrowRight, FileIcon } from "@/components/icons";
-import { documentFileUrl } from "@/features/documents/api";
+import { documentFileUrl, signedDocumentFileUrl } from "@/features/documents/api";
 import type { DocumentRead } from "@/features/documents/types";
 import { formatBytes, formatDate, statusLabel } from "@/lib/format";
 
@@ -131,13 +129,19 @@ export function DocumentTable({ documents, loading, error, onRetry }: DocumentTa
                 >
                   PDF
                 </a>
-                <Link
-                  href={`/documents/${document.id}/editor`}
+                <a
+                  href={
+                    document.status === "signed"
+                      ? signedDocumentFileUrl(document.id)
+                      : `/documents/${document.id}/editor`
+                  }
+                  target={document.status === "signed" ? "_blank" : undefined}
+                  rel={document.status === "signed" ? "noreferrer" : undefined}
                   className="group inline-flex items-center gap-1.5 border border-ink px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-ink transition-colors hover:bg-ink hover:text-paper"
                 >
-                  Firmar
+                  {document.status === "signed" ? "Firmado" : "Firmar"}
                   <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-                </Link>
+                </a>
               </div>
             </li>
           ))}

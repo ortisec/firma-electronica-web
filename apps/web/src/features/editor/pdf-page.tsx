@@ -16,10 +16,12 @@ export function PdfPageSurface({
   children?: ReactNode;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const renderSeq = useRef(0);
   const [height, setHeight] = useState(0);
   const [rendering, setRendering] = useState(true);
 
   useEffect(() => {
+    const seq = ++renderSeq.current;
     let cancelled = false;
     let task: { cancel: () => void; promise: Promise<void> } | null = null;
 
@@ -53,7 +55,7 @@ export function PdfPageSurface({
           throw error;
         }
       } finally {
-        if (!cancelled) setRendering(false);
+        if (renderSeq.current === seq) setRendering(false);
       }
     }
 

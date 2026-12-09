@@ -42,6 +42,7 @@ export function PlacementBox({
   signature,
   imageUrl,
   selected,
+  locked = false,
   onSelect,
   onBegin,
   onDraft,
@@ -51,6 +52,7 @@ export function PlacementBox({
   signature: SignatureRead;
   imageUrl: string;
   selected: boolean;
+  locked?: boolean;
   onSelect: () => void;
   onBegin: () => void;
   onDraft: (next: Placement) => void;
@@ -139,19 +141,26 @@ export function PlacementBox({
   return (
     <div
       ref={boxRef}
-      role="group"
-      tabIndex={0}
-      aria-label={`Firma ${signature.name} en la página ${placement.page_number}`}
-      onFocus={onSelect}
-      onPointerDown={(event) => begin(event, "move")}
-      onPointerMove={handleMove}
-      onPointerUp={handleUp}
-      onPointerCancel={handleUp}
+      role={locked ? undefined : "group"}
+      tabIndex={locked ? undefined : 0}
+      aria-label={
+        locked
+          ? undefined
+          : `Firma ${signature.name} en la página ${placement.page_number}`
+      }
+      onFocus={locked ? undefined : onSelect}
+      onPointerDown={locked ? undefined : (event) => begin(event, "move")}
+      onPointerMove={locked ? undefined : handleMove}
+      onPointerUp={locked ? undefined : handleUp}
+      onPointerCancel={locked ? undefined : handleUp}
       className={
-        "absolute cursor-move touch-none select-none outline-none transition-shadow " +
-        (selected
-          ? "ring-2 ring-ink"
-          : "ring-1 ring-ink/15 hover:ring-ink/50 focus-visible:ring-2 focus-visible:ring-ink")
+        "absolute select-none outline-none " +
+        (locked
+          ? "cursor-default"
+          : "cursor-move touch-none transition-shadow " +
+            (selected
+              ? "ring-2 ring-ink"
+              : "ring-1 ring-ink/15 hover:ring-ink/50 focus-visible:ring-2 focus-visible:ring-ink"))
       }
       style={{
         left: `${placement.x * 100}%`,
@@ -169,7 +178,7 @@ export function PlacementBox({
         className="pointer-events-none h-full w-full object-contain"
       />
 
-      {selected && (
+      {selected && !locked && (
         <span
           aria-hidden="true"
           onPointerDown={(event) => begin(event, "resize")}

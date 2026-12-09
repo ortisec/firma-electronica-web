@@ -22,7 +22,7 @@ import {
 } from "@/components/icons";
 import { SiteHeader } from "@/components/site-header";
 import { buttonClasses } from "@/components/ui/button";
-import { documentFileUrl, getDocument } from "@/features/documents/api";
+import { documentFileUrl, getDocument, signDocument, signedDocumentFileUrl } from "@/features/documents/api";
 import type { DocumentRead } from "@/features/documents/types";
 import { listPlacements, savePlacements } from "@/features/editor/api";
 import { PageThumbnail } from "@/features/editor/page-thumbnail";
@@ -223,12 +223,20 @@ export function EditorView({ documentId }: { documentId: string }) {
   const [saveState, setSaveState] = useState<
     "saved" | "dirty" | "saving" | "error"
   >("saved");
+  const [signState, setSignState] = useState<"idle" | "working" | "error">(
+    "idle",
+  );
+  const [signError, setSignError] = useState<string | null>(null);
   const [state, dispatch] = useReducer(reducer, initialState);
 
   const itemsRef = useRef(state.items);
   const viewerRef = useRef<HTMLDivElement>(null);
   const saveSeq = useRef(0);
   const [viewerWidth, setViewerWidth] = useState(0);
+
+  const locked = documentData?.status === "signed";
+  const busy = signState === "working";
+  const readOnly = locked || busy;
 
   useEffect(() => {
     itemsRef.current = state.items;
@@ -294,24 +302,29 @@ export function EditorView({ documentId }: { documentId: string }) {
     return () => observer.disconnect();
   }, [loading]);
 
+  const buildPayload = useCallback(
+    () =>
+      itemsRef.current.map((item) =>
+        toInput({ ...item, ...clampInsidePage(toBox(item)) }),
+      ),
+    [],
+  );
+
   const persist = useCallback(async () => {
     const sequence = ++saveSeq.current;
     setSaveState("saving");
 
     try {
       // Red de seguridad: nunca enviamos una firma fuera de la pagina.
-      const payload = itemsRef.current.map((item) =>
-        toInput({ ...item, ...clampInsidePage(toBox(item)) }),
-      );
-      await savePlacements(documentId, payload);
+      await savePlacements(documentId, buildPayload());
       if (sequence === saveSeq.current) setSaveState("saved");
     } catch {
       if (sequence === saveSeq.current) setSaveState("error");
     }
-  }, [documentId]);
+  }, [buildPayload, documentId]);
 
   useEffect(() => {
-    if (state.revision === 0) return;
+    if (readOnly || state.revision === 0) return;
 
     setSaveState("dirty");
     const timer = setTimeout(() => {
@@ -319,7 +332,7 @@ export function EditorView({ documentId }: { documentId: string }) {
     }, 650);
 
     return () => clearTimeout(timer);
-  }, [state.revision, persist]);
+  }, [persist, readOnly, state.revision]);
 
   useEffect(() => {
     if (saveState !== "dirty" && saveState !== "saving") return;
@@ -344,8 +357,56 @@ export function EditorView({ documentId }: { documentId: string }) {
     setSelectedId(null);
   }, [selectedId]);
 
+  const finalize = useCallback(async () => {
+    if (!documentData || readOnly) return;
+
+    setSignState("working");
+    setSignError(null);
+
+    try {
+      if (saveState !== "saved") {
+        await savePlacements(documentId, buildPayload());
+        setSaveState("saved");
+      }
+
+      await signDocument(documentId);
+
+      const deadline = Date.now() + 90_000;
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        const latest = await getDocument(documentId);
+        setDocumentData(latest);
+
+        if (latest.status === "signed") {
+          setSelectedId(null);
+          setSignState("idle");
+          setSaveState("saved");
+          return;
+        }
+        if (latest.status === "failed") {
+          throw new Error(
+            "El proceso de firma falló. Revise la auditoría e intente de nuevo.",
+          );
+        }
+      }
+
+      throw new Error(
+        "La firma está tardando más de lo esperado. Recargue la página en unos segundos.",
+      );
+    } catch (error) {
+      setSignState("error");
+      setSignError(
+        error instanceof Error
+          ? error.message
+          : "No fue posible finalizar el documento.",
+      );
+    }
+  }, [buildPayload, documentData, documentId, readOnly, saveState]);
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (readOnly) return;
+
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -371,7 +432,7 @@ export function EditorView({ documentId }: { documentId: string }) {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedId, removeSelected]);
+  }, [readOnly, selectedId, removeSelected]);
 
   const pageCount = documentData?.page_count ?? 1;
 
@@ -388,11 +449,14 @@ export function EditorView({ documentId }: { documentId: string }) {
   );
 
   function addSignature(signature: SignatureRead) {
-    if (!documentData) return;
+    if (!documentData || readOnly) return;
 
     const meta = documentData.page_meta[page - 1];
-    const pageWidth = meta?.width ?? 595;
-    const pageHeight = meta?.height ?? 842;
+    const rotation = (meta?.rotation ?? 0) % 180;
+    const baseWidth = meta?.width ?? 595;
+    const baseHeight = meta?.height ?? 842;
+    const pageWidth = rotation === 90 ? baseHeight : baseWidth;
+    const pageHeight = rotation === 90 ? baseWidth : baseHeight;
     const aspect = signature.width / signature.height;
 
     let width = 0.3;
@@ -418,7 +482,7 @@ export function EditorView({ documentId }: { documentId: string }) {
   }
 
   function rotateSelected(delta: number) {
-    if (!selected) return;
+    if (!selected || readOnly) return;
 
     dispatch({
       type: "replace",
@@ -433,7 +497,7 @@ export function EditorView({ documentId }: { documentId: string }) {
   }
 
   function duplicateSelected() {
-    if (!selected) return;
+    if (!selected || readOnly) return;
 
     const copy: Placement = {
       ...selected,
@@ -512,13 +576,20 @@ export function EditorView({ documentId }: { documentId: string }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <SaveStatus state={saveState} onRetry={() => void persist()} />
+            {locked ? (
+              <span className="inline-flex items-center gap-1.5 border border-ink bg-ink px-2 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-paper">
+                <span className="size-1.5 bg-paper" aria-hidden="true" />
+                Firmado
+              </span>
+            ) : (
+              <SaveStatus state={saveState} onRetry={() => void persist()} />
+            )}
 
             <div className="flex items-center border border-line">
               <button
                 type="button"
                 onClick={() => dispatch({ type: "undo" })}
-                disabled={state.past.length === 0}
+                disabled={readOnly || state.past.length === 0}
                 className={toolbarButton}
                 aria-label="Deshacer"
                 title="Deshacer (Ctrl+Z)"
@@ -528,7 +599,7 @@ export function EditorView({ documentId }: { documentId: string }) {
               <button
                 type="button"
                 onClick={() => dispatch({ type: "redo" })}
-                disabled={state.future.length === 0}
+                disabled={readOnly || state.future.length === 0}
                 className={toolbarButton}
                 aria-label="Rehacer"
                 title="Rehacer (Ctrl+Shift+Z)"
@@ -658,6 +729,7 @@ export function EditorView({ documentId }: { documentId: string }) {
                       signature={signature}
                       imageUrl={signatureFileUrl(signature.id)}
                       selected={placement.id === selectedId}
+                      locked={readOnly}
                       onSelect={() => setSelectedId(placement.id)}
                       onBegin={() => dispatch({ type: "begin" })}
                       onDraft={(next) =>
@@ -671,12 +743,79 @@ export function EditorView({ documentId }: { documentId: string }) {
             </div>
 
             <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ash">
-              Arrastre la firma para moverla · use el tirador inferior derecho para
-              redimensionar
+              {locked
+                ? "Documento firmado · solo lectura"
+                : "Arrastre la firma para moverla · use el tirador inferior derecho para redimensionar"}
             </p>
           </section>
 
           <aside className="space-y-4">
+            <section className="border border-line bg-paper">
+              <header className="flex items-center justify-between border-b border-line px-4 py-3">
+                <h2 className="text-sm font-medium">Documento</h2>
+                <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ash">
+                  {locked ? "Firmado" : busy ? "Procesando" : "Borrador"}
+                </span>
+              </header>
+
+              {locked ? (
+                <div className="space-y-3 p-4">
+                  <p className="text-xs leading-relaxed text-ash">
+                    El documento está firmado y ya no se puede editar. La versión
+                    firmada incluye una hoja de constancia con los hashes.
+                  </p>
+                  <a
+                    href={signedDocumentFileUrl(documentId)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={buttonClasses({
+                      className: "h-9 w-full px-3 text-xs",
+                    })}
+                  >
+                    Descargar firmado
+                  </a>
+                  <a
+                    href={documentFileUrl(documentId)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={buttonClasses({
+                      variant: "secondary",
+                      className: "h-9 w-full px-3 text-xs",
+                    })}
+                  >
+                    Ver original
+                  </a>
+                </div>
+              ) : (
+                <div className="space-y-3 p-4">
+                  <p className="text-xs leading-relaxed text-ash">
+                    Al finalizar, las firmas se estampan sobre el PDF y se agrega
+                    una hoja de constancia con los hashes.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void finalize()}
+                    disabled={readOnly || state.items.length === 0}
+                    className={buttonClasses({
+                      className:
+                        "h-9 w-full px-3 text-xs disabled:pointer-events-none disabled:opacity-40",
+                    })}
+                  >
+                    {busy ? "Firmando…" : "Finalizar y firmar"}
+                  </button>
+                  {state.items.length === 0 && (
+                    <p className="text-[11px] leading-relaxed text-ash">
+                      Coloque al menos una firma sobre el documento.
+                    </p>
+                  )}
+                  {signError && (
+                    <p className="border border-line bg-mist px-3 py-2 text-[11px] leading-relaxed text-ink">
+                      {signError}
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
             <section className="border border-line bg-paper">
               <header className="flex items-center justify-between border-b border-line px-4 py-3">
                 <h2 className="text-sm font-medium">Firmas</h2>
@@ -708,8 +847,13 @@ export function EditorView({ documentId }: { documentId: string }) {
                       key={signature.id}
                       type="button"
                       onClick={() => addSignature(signature)}
-                      className="group flex w-full cursor-pointer items-center gap-3 border border-transparent p-1.5 text-left transition-colors hover:border-line hover:bg-mist/60"
-                      title="Colocar en la página actual"
+                      disabled={readOnly}
+                      className="group flex w-full cursor-pointer items-center gap-3 border border-transparent p-1.5 text-left transition-colors hover:border-line hover:bg-mist/60 disabled:pointer-events-none disabled:opacity-40"
+                      title={
+                        readOnly
+                          ? "El documento ya está finalizado"
+                          : "Colocar en la página actual"
+                      }
                     >
                       <span className="flex h-12 w-20 shrink-0 items-center justify-center border border-line bg-mist/60 p-1">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -767,9 +911,11 @@ export function EditorView({ documentId }: { documentId: string }) {
                     <button
                       type="button"
                       onClick={() => rotateSelected(-90)}
+                      disabled={readOnly}
                       className={buttonClasses({
                         variant: "secondary",
-                        className: "h-9 px-2 text-[11px]",
+                        className:
+                          "h-9 px-2 text-[11px] disabled:pointer-events-none disabled:opacity-40",
                       })}
                     >
                       <RefreshIcon className="size-3.5 -scale-x-100" />
@@ -778,9 +924,11 @@ export function EditorView({ documentId }: { documentId: string }) {
                     <button
                       type="button"
                       onClick={() => rotateSelected(90)}
+                      disabled={readOnly}
                       className={buttonClasses({
                         variant: "secondary",
-                        className: "h-9 px-2 text-[11px]",
+                        className:
+                          "h-9 px-2 text-[11px] disabled:pointer-events-none disabled:opacity-40",
                       })}
                     >
                       <RefreshIcon className="size-3.5" />
@@ -789,9 +937,11 @@ export function EditorView({ documentId }: { documentId: string }) {
                     <button
                       type="button"
                       onClick={duplicateSelected}
+                      disabled={readOnly}
                       className={buttonClasses({
                         variant: "secondary",
-                        className: "h-9 px-2 text-[11px]",
+                        className:
+                          "h-9 px-2 text-[11px] disabled:pointer-events-none disabled:opacity-40",
                       })}
                     >
                       <CopyIcon className="size-3.5" />
@@ -800,9 +950,11 @@ export function EditorView({ documentId }: { documentId: string }) {
                     <button
                       type="button"
                       onClick={removeSelected}
+                      disabled={readOnly}
                       className={buttonClasses({
                         variant: "secondary",
-                        className: "h-9 px-2 text-[11px]",
+                        className:
+                          "h-9 px-2 text-[11px] disabled:pointer-events-none disabled:opacity-40",
                       })}
                     >
                       <TrashIcon className="size-3.5" />

@@ -7,6 +7,10 @@ export function documentFileUrl(documentId: string): string {
   return `${API_BASE}/api/v1/documents/${documentId}/file`;
 }
 
+export function signedDocumentFileUrl(documentId: string): string {
+  return `${API_BASE}/api/v1/documents/${documentId}/signed`;
+}
+
 export async function listDocuments(limit = 100): Promise<DocumentList> {
   const response = await fetch(`${API_BASE}/api/v1/documents?limit=${limit}`, {
     cache: "no-store",
@@ -32,6 +36,22 @@ export async function getDocument(documentId: string): Promise<DocumentRead> {
     const body = await response.json().catch(() => null);
     throw new ApiError(
       extractDetail(body) ?? "No fue posible obtener el documento",
+      response.status,
+    );
+  }
+
+  return (await response.json()) as DocumentRead;
+}
+
+export async function signDocument(documentId: string): Promise<DocumentRead> {
+  const response = await fetch(`${API_BASE}/api/v1/documents/${documentId}/sign`, {
+    method: "POST",
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError(
+      extractDetail(body) ?? "No fue posible iniciar la firma del documento",
       response.status,
     );
   }

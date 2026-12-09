@@ -25,6 +25,8 @@ export function statusLabel(status: string): string {
   switch (status) {
     case "uploaded":
       return "Cargado";
+    case "processing":
+      return "Firmando";
     case "signed":
       return "Firmado";
     case "failed":
