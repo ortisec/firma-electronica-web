@@ -24,3 +24,7 @@ class InvalidPlacementError(DomainError):
 
 class SigningError(DomainError):
     pass
+
+
+class InvalidSigningRequestError(DomainError):
+    pass

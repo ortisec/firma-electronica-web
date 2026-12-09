@@ -35,6 +35,10 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 25
 
+    # Enlaces publicos de firma.
+    public_web_url: str = "http://localhost:3000"
+    signing_expires_days: int = 7
+
     # Si es true, Celery ejecuta las tareas en el mismo proceso (sin worker).
     celery_task_always_eager: bool = False
 

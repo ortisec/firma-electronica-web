@@ -30,6 +30,7 @@ from app.modules.documents.schemas import (
 )
 from app.modules.placements import service as placements_service
 from app.modules.signing.tasks import process_document_task
+from app.modules.signing_requests import service as signing_requests_service
 from app.services import audit
 from app.services.storage import Storage, get_storage
 
@@ -181,6 +182,9 @@ async def sign_document(
         )
 
     document.status = DOCUMENT_STATUS_PROCESSING
+    await signing_requests_service.cancel_active_for_document(
+        session, document_id=document.id, actor_id=principal.user_id
+    )
     await audit.append_event(
         session,
         tenant_id=principal.tenant_id,

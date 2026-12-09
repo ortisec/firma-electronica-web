@@ -20,6 +20,7 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.placement import Placement
+    from app.models.signing_request import SigningRequest
     from app.models.tenant import Tenant
     from app.models.user import User
 
@@ -67,6 +68,9 @@ class Document(Base):
         back_populates="document", cascade="all, delete-orphan", order_by="DocumentVersion.version"
     )
     placements: Mapped[list["Placement"]] = relationship(
+        back_populates="document", cascade="all, delete-orphan"
+    )
+    signing_requests: Mapped[list["SigningRequest"]] = relationship(
         back_populates="document", cascade="all, delete-orphan"
     )
 
