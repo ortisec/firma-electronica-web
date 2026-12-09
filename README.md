@@ -26,11 +26,12 @@ expone su propia API, guarda sus propios datos y se integra por JWT/OIDC.
 - [x] Fase 3 · Editor de posición
 - [x] Fase 4 · Estampado y evidencia
 - [x] Fase 5 · Enlaces de firma y correo
-- [ ] Fase 6 · Endurecimiento y despliegue
+- [x] Fase 6 · Endurecimiento y despliegue
 
 El detalle de cada fase, sus criterios de aceptación y las verificaciones manuales
 están en [`docs/fases.md`](docs/fases.md). La autenticación JWT/OIDC, los enlaces
-públicos y el correo se describen en [`docs/integracion.md`](docs/integracion.md).
+públicos y el correo se describen en [`docs/integracion.md`](docs/integracion.md);
+el despliegue, los respaldos y las métricas en [`docs/despliegue.md`](docs/despliegue.md).
 
 ## Inicio rápido
 
@@ -88,6 +89,24 @@ npm run dev
 ```
 
 > Para desarrollo sin almacenamiento S3 usa `STORAGE_BACKEND=local` en el `.env` del API.
+
+## Pruebas
+
+```bash
+cd apps/api && uv run pytest && uv run ruff check .
+cd apps/web && npm run typecheck && npm run build
+cd scripts/e2e && npm install && npm test
+```
+
+El E2E recorre carga, editor, solicitud por enlace, correo, firma pública,
+descarga y auditoría. Los detalles están en [`scripts/e2e/README.md`](scripts/e2e/README.md).
+
+## Operación
+
+- `/health` (liveness), `/ready` (Postgres, Redis y almacenamiento) y `/metrics`
+  (Prometheus) exponen el estado del API.
+- `./scripts/backup.sh` respalda PostgreSQL y el volumen de archivos.
+- La guía completa está en [`docs/despliegue.md`](docs/despliegue.md).
 
 ## Estructura
 

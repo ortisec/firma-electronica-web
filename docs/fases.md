@@ -143,6 +143,8 @@ está cubierta por pruebas y documentada en [`integracion.md`](integracion.md).
 
 ## Fase 6 · Endurecimiento
 
+**Estado:** completada.
+
 **Objetivo:** preparar producción.
 
 Entregables:
@@ -154,3 +156,9 @@ Entregables:
 
 Verificación: suite de pruebas en verde y despliegue reproducible con
 `docker compose -f compose.yaml -f compose.prod.yaml up -d --build`.
+
+Verificado: el API limita por IP, rechaza PDF con JavaScript y más de 500
+páginas, puede analizar cargas con ClamAV y expone `/ready` y `/metrics`. Nginx
+aplica CSP y headers de seguridad; el worker y la web tienen healthchecks. El
+respaldo de base de datos y archivos se probó manualmente y el E2E completo corre
+contra desarrollo y producción. La guía está en [`despliegue.md`](despliegue.md).
