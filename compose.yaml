@@ -8,6 +8,16 @@ x-api-environment: &api-environment
   AUTH_MODE: ${AUTH_MODE:-dev}
   MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
   CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
+  LOG_JSON: ${LOG_JSON:-false}
+  TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+  RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+  RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
+  RATE_LIMIT_DEFAULT: ${RATE_LIMIT_DEFAULT:-240}
+  RATE_LIMIT_UPLOAD: ${RATE_LIMIT_UPLOAD:-20}
+  RATE_LIMIT_PUBLIC: ${RATE_LIMIT_PUBLIC:-90}
+  RATE_LIMIT_SIGNING: ${RATE_LIMIT_SIGNING:-30}
+  CLAMAV_HOST: ${CLAMAV_HOST:-}
+  CLAMAV_PORT: ${CLAMAV_PORT:-3310}
   PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
   SIGNING_EXPIRES_DAYS: ${SIGNING_EXPIRES_DAYS:-7}
   SMTP_HOST: ${SMTP_HOST:-mailpit}
@@ -70,6 +80,12 @@ services:
     ports:
       - "1025:1025"
       - "8025:8025"
+
+  antivirus:
+    image: clamav/clamav:stable
+    profiles: ["antivirus"]
+    expose:
+      - "3310"
 
   storage:
     image: chrislusf/seaweedfs:latest
