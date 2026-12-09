@@ -91,8 +91,45 @@ export function CheckIcon(props: IconProps) {
 export function SignatureIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
-      <path d="M3 17c2.5-4.6 4.1-6.6 5.1-6 1.5.8-.8 5-.2 5.5.8.7 2.5-1.5 3.6-3 1-1.4 1.8-2 2.2-1.4.6.9-.6 3.2 0 3.8.7.7 2-.9 2.9-2 .8-1 1.4-1.5 1.8-1" />
+      <path d="M3 17c2.5-4.6 4.1-6.6 5.1-6 1.5.8-.8 5-.2 5.5.8.7 2.5-1.5 3.6-3 1-1.4 1.8-2 2.2-1.4.6.9-.6 3.2 0 3.8.7.7 2-.9 2.9-2 .8-1 1.8-2 2.2-1.4" />
       <path d="M4 21h16" />
+    </svg>
+  );
+}
+
+export function PenIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m4 20 4.5-1.2L20 7.3a2.2 2.2 0 0 0-3.1-3.1L5.4 15.7 4 20Z" />
+      <path d="m14.5 5.5 4 4" />
+    </svg>
+  );
+}
+
+export function ImageIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3" y="4" width="18" height="16" rx="1" />
+      <circle cx="9" cy="10" r="1.5" />
+      <path d="m21 16-5-5-9 9" />
+    </svg>
+  );
+}
+
+export function TrashIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+      <path d="M10 11v5M14 11v5" />
+    </svg>
+  );
+}
+
+export function RefreshIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+      <path d="M20 4v7h-7" />
     </svg>
   );
 }

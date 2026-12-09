@@ -4,7 +4,7 @@ import { Logo } from "@/components/logo";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
-export function SiteHeader({ active }: { active?: "documents" }) {
+export function SiteHeader({ active }: { active?: "documents" | "signatures" }) {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
@@ -29,6 +29,16 @@ export function SiteHeader({ active }: { active?: "documents" }) {
               )}
             >
               Documentos
+            </Link>
+            <Link
+              href="/signatures"
+              aria-current={active === "signatures" ? "page" : undefined}
+              className={cn(
+                "transition-colors hover:text-ink",
+                active === "signatures" && "text-ink",
+              )}
+            >
+              Firmas
             </Link>
           </div>
           <Link
