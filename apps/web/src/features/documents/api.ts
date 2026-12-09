@@ -23,6 +23,22 @@ export async function listDocuments(limit = 100): Promise<DocumentList> {
   return (await response.json()) as DocumentList;
 }
 
+export async function getDocument(documentId: string): Promise<DocumentRead> {
+  const response = await fetch(`${API_BASE}/api/v1/documents/${documentId}`, {
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ApiError(
+      extractDetail(body) ?? "No fue posible obtener el documento",
+      response.status,
+    );
+  }
+
+  return (await response.json()) as DocumentRead;
+}
+
 export function uploadDocument(
   file: File,
   onProgress?: (percent: number) => void,

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { ArrowRight, FileIcon } from "@/components/icons";
 import { documentFileUrl } from "@/features/documents/api";
 import type { DocumentRead } from "@/features/documents/types";
@@ -68,13 +70,13 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 export function DocumentTable({ documents, loading, error, onRetry }: DocumentTableProps) {
   return (
     <div className="border border-line">
-      <div className="hidden grid-cols-[minmax(0,1fr)_80px_100px_120px_130px_72px] items-center gap-4 border-b border-line bg-mist px-5 py-3 font-mono text-[9px] uppercase tracking-[0.18em] text-ash md:grid">
+      <div className="hidden grid-cols-[minmax(0,1fr)_80px_100px_120px_130px_128px] items-center gap-4 border-b border-line bg-mist px-5 py-3 font-mono text-[9px] uppercase tracking-[0.18em] text-ash md:grid">
         <span>Documento</span>
         <span className="text-right">Páginas</span>
         <span className="text-right">Tamaño</span>
         <span>Estado</span>
         <span>Fecha</span>
-        <span className="text-right">Archivo</span>
+        <span className="text-right">Acciones</span>
       </div>
 
       {loading ? (
@@ -88,7 +90,7 @@ export function DocumentTable({ documents, loading, error, onRetry }: DocumentTa
           {documents.map((document) => (
             <li
               key={document.id}
-              className="grid grid-cols-[minmax(0,1fr)_72px] items-center gap-4 px-5 py-4 transition-colors hover:bg-mist/50 md:grid-cols-[minmax(0,1fr)_80px_100px_120px_130px_72px]"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-5 py-4 transition-colors hover:bg-mist/50 md:grid-cols-[minmax(0,1fr)_80px_100px_120px_130px_128px]"
             >
               <div className="flex min-w-0 items-start gap-3">
                 <span className="mt-0.5 grid size-8 shrink-0 place-items-center border border-line bg-paper">
@@ -120,15 +122,23 @@ export function DocumentTable({ documents, loading, error, onRetry }: DocumentTa
               <span className="hidden font-mono text-[11px] text-ash md:block">
                 {formatDate(document.created_at)}
               </span>
-              <a
-                href={documentFileUrl(document.id)}
-                target="_blank"
-                rel="noreferrer"
-                className="group inline-flex items-center justify-end gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-ash transition-colors hover:text-ink"
-              >
-                Abrir
-                <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-              </a>
+              <div className="flex items-center justify-end gap-3">
+                <a
+                  href={documentFileUrl(document.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-ash transition-colors hover:text-ink"
+                >
+                  PDF
+                </a>
+                <Link
+                  href={`/documents/${document.id}/editor`}
+                  className="group inline-flex items-center gap-1.5 border border-ink px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-ink transition-colors hover:bg-ink hover:text-paper"
+                >
+                  Firmar
+                  <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              </div>
             </li>
           ))}
         </ul>
