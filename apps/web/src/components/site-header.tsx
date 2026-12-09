@@ -2,8 +2,9 @@ import Link from "next/link";
 
 import { Logo } from "@/components/logo";
 import { buttonClasses } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
 
-export function SiteHeader() {
+export function SiteHeader({ active }: { active?: "documents" }) {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
@@ -19,7 +20,14 @@ export function SiteHeader() {
             <Link href="#evidencia" className="transition-colors hover:text-ink">
               Evidencia
             </Link>
-            <Link href="/documents" className="transition-colors hover:text-ink">
+            <Link
+              href="/documents"
+              aria-current={active === "documents" ? "page" : undefined}
+              className={cn(
+                "transition-colors hover:text-ink",
+                active === "documents" && "text-ink",
+              )}
+            >
               Documentos
             </Link>
           </div>
