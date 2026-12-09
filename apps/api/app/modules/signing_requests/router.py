@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.deps import Principal, get_principal
 from app.core.config import Settings, get_settings
 from app.core.exceptions import InvalidSigningRequestError
+from app.core.ratelimit import rate_limit
 from app.db.session import get_session
 from app.modules.documents import service as documents_service
 from app.modules.signing.tasks import send_request_email_task
@@ -59,6 +60,7 @@ async def create_signing_request(
     principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
+    _: None = Depends(rate_limit("signing", "rate_limit_signing")),
 ) -> SigningRequestCreated:
     document = await _require_document(document_id, principal, session)
 
@@ -109,6 +111,7 @@ async def resend_signing_request(
     principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
+    _: None = Depends(rate_limit("signing", "rate_limit_signing")),
 ) -> SigningRequestCreated:
     document = await _require_document(document_id, principal, session)
     request = await service.get_request(session, document_id=document.id, request_id=request_id)

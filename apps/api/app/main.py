@@ -7,15 +7,18 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.v1 import router as v1_router
 from app.core.config import get_settings
+from app.core.logging import configure_logging
+from app.core.middleware import RequestContextMiddleware
+from app.core.ratelimit import close_redis
 from app.db.session import engine
 from app.modules.health.router import router as health_router
 from app.services.storage import get_storage
 
 settings = get_settings()
 
-logging.basicConfig(
-    level=logging.DEBUG if settings.debug else logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+configure_logging(
+    level="DEBUG" if settings.debug else "INFO",
+    as_json=settings.log_json,
 )
 logger = logging.getLogger(__name__)
 
@@ -28,6 +31,7 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.warning("No se pudo preparar el almacenamiento al iniciar", exc_info=True)
     yield
+    await close_redis()
     await engine.dispose()
     logger.info("Servicio detenido")
 
@@ -47,6 +51,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(RequestContextMiddleware)
 
 app.include_router(health_router)
 app.include_router(v1_router, prefix=settings.api_v1_prefix)

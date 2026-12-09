@@ -52,6 +52,22 @@ class Settings(BaseSettings):
     # Si es true, Celery ejecuta las tareas en el mismo proceso (sin worker).
     celery_task_always_eager: bool = False
 
+    # Observabilidad y proteccion.
+    log_json: bool = False
+    metrics_enabled: bool = True
+    trust_proxy_headers: bool = False
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = 60
+    rate_limit_default: int = 240
+    rate_limit_upload: int = 20
+    rate_limit_public: int = 90
+    rate_limit_signing: int = 30
+
+    # Antivirus opcional (ClamAV). Vacio desactiva el analisis.
+    clamav_host: str = ""
+    clamav_port: int = 3310
+    clamav_timeout: int = 10
+
     storage_backend: Literal["local", "s3"] = "local"
     local_storage_path: Path = Path(".data/uploads")
     s3_endpoint_url: str | None = None

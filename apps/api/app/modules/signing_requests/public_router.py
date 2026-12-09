@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.core.exceptions import InvalidSigningRequestError
+from app.core.ratelimit import rate_limit
 from app.db.session import get_session
 from app.models import Document, Placement, Signature, SigningRequest
 from app.models.document import DOCUMENT_STATUS_PROCESSING, DOCUMENT_STATUS_UPLOADED
@@ -57,6 +58,7 @@ def _pdf_response(data: bytes, *, filename: str, sha256: str) -> Response:
 async def get_public_request(
     token: str,
     session: AsyncSession = Depends(get_session),
+    _: None = Depends(rate_limit("public", "rate_limit_public")),
 ) -> PublicSigningRequest:
     signing = await _require_token(session, token)
     return await service.build_public_info(session, signing)
@@ -67,6 +69,7 @@ async def get_public_document_file(
     token: str,
     session: AsyncSession = Depends(get_session),
     storage: Storage = Depends(get_storage),
+    _: None = Depends(rate_limit("public", "rate_limit_public")),
 ) -> Response:
     signing = await _require_token(session, token)
     document = await session.get(Document, signing.document_id)
@@ -87,6 +90,7 @@ async def get_public_signature_image(
     signature_id: uuid.UUID,
     session: AsyncSession = Depends(get_session),
     storage: Storage = Depends(get_storage),
+    _: None = Depends(rate_limit("public", "rate_limit_public")),
 ) -> Response:
     signing = await _require_token(session, token)
 
@@ -121,6 +125,7 @@ async def view_public_request(
     token: str,
     http_request: Request,
     session: AsyncSession = Depends(get_session),
+    _: None = Depends(rate_limit("public", "rate_limit_public")),
 ) -> PublicSigningRequest:
     signing = await _require_token(session, token)
     signing = await service.mark_viewed(session, request=signing, context=_context(http_request))
@@ -137,6 +142,7 @@ async def accept_public_request(
     http_request: Request,
     payload: SigningAccept | None = None,
     session: AsyncSession = Depends(get_session),
+    _: None = Depends(rate_limit("signing", "rate_limit_signing")),
 ) -> PublicSigningRequest:
     signing = await _require_token(session, token)
     if signing.status == SIGNING_EXPIRED:
@@ -170,6 +176,7 @@ async def reject_public_request(
     http_request: Request,
     payload: SigningReject | None = None,
     session: AsyncSession = Depends(get_session),
+    _: None = Depends(rate_limit("signing", "rate_limit_signing")),
 ) -> PublicSigningRequest:
     signing = await _require_token(session, token)
     if signing.status == SIGNING_EXPIRED:
@@ -193,6 +200,7 @@ async def get_public_signed_file(
     token: str,
     session: AsyncSession = Depends(get_session),
     storage: Storage = Depends(get_storage),
+    _: None = Depends(rate_limit("public", "rate_limit_public")),
 ) -> Response:
     signing = await _require_token(session, token)
     if signing.status != SIGNING_SIGNED:

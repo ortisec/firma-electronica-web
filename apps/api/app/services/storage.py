@@ -26,6 +26,10 @@ class Storage(ABC):
         """Prepara el backend. Las implementaciones locales no hacen nada."""
         return None
 
+    def check(self) -> None:
+        """Comprueba que el backend responde. Lanza si no."""
+        return None
+
 
 class LocalStorage(Storage):
     def __init__(self, root: Path) -> None:
@@ -49,6 +53,10 @@ class LocalStorage(Storage):
 
     def read(self, key: str) -> bytes:
         return self._path(key).read_bytes()
+
+    def check(self) -> None:
+        if not self.root.is_dir():
+            raise RuntimeError("El directorio de almacenamiento local no existe")
 
     def delete(self, key: str) -> None:
         path = self._path(key)
@@ -113,6 +121,9 @@ class S3Storage(Storage):
     def read(self, key: str) -> bytes:
         response = self.client.get_object(Bucket=self.bucket, Key=key)
         return response["Body"].read()
+
+    def check(self) -> None:
+        self.client.head_bucket(Bucket=self.bucket)
 
     def delete(self, key: str) -> None:
         self.client.delete_object(Bucket=self.bucket, Key=key)

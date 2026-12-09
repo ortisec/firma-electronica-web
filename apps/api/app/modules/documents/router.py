@@ -12,6 +12,7 @@ from app.core.exceptions import (
     InvalidPdfError,
     UnsupportedFileTypeError,
 )
+from app.core.ratelimit import rate_limit
 from app.db.session import get_session
 from app.models.audit import AUDIT_SIGNING_FAILED, AUDIT_SIGNING_STARTED
 from app.models.document import (
@@ -59,6 +60,7 @@ async def upload_document(
     session: AsyncSession = Depends(get_session),
     storage: Storage = Depends(get_storage),
     settings: Settings = Depends(get_settings),
+    _: None = Depends(rate_limit("upload", "rate_limit_upload")),
 ) -> DocumentRead:
     try:
         document = await service.create_document(
@@ -162,6 +164,7 @@ async def sign_document(
     document_id: uuid.UUID,
     principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
+    _: None = Depends(rate_limit("signing", "rate_limit_signing")),
 ) -> DocumentRead:
     document = await service.get_document(
         session, tenant_id=principal.tenant_id, document_id=document_id
