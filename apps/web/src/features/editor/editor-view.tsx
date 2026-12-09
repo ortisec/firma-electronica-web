@@ -32,6 +32,7 @@ import { clampInsidePage, type OrientedBox } from "@/features/editor/geometry";
 import type { Placement, PlacementInput } from "@/features/editor/types";
 import { listSignatures, signatureFileUrl } from "@/features/signatures/api";
 import type { SignatureRead } from "@/features/signatures/types";
+import { SigningRequestPanel } from "@/features/signing-requests/signing-request-panel";
 import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format";
 
@@ -237,6 +238,12 @@ export function EditorView({ documentId }: { documentId: string }) {
   const locked = documentData?.status === "signed";
   const busy = signState === "working";
   const readOnly = locked || busy;
+
+  const handleSigned = useCallback((document: DocumentRead) => {
+    setDocumentData(document);
+    setSelectedId(null);
+    setSaveState("saved");
+  }, []);
 
   useEffect(() => {
     itemsRef.current = state.items;
@@ -816,6 +823,13 @@ export function EditorView({ documentId }: { documentId: string }) {
                 </div>
               )}
             </section>
+
+            {!locked && (
+              <SigningRequestPanel
+                documentId={documentId}
+                onSigned={handleSigned}
+              />
+            )}
             <section className="border border-line bg-paper">
               <header className="flex items-center justify-between border-b border-line px-4 py-3">
                 <h2 className="text-sm font-medium">Firmas</h2>
