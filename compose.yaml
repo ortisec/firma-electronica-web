@@ -1,5 +1,27 @@
 name: firma-electronica
 
+x-api-environment: &api-environment
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-firma}:${POSTGRES_PASSWORD:-firma}@db:5432/${POSTGRES_DB:-firma}
+  REDIS_URL: redis://redis:6379/0
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+  AUTH_MODE: ${AUTH_MODE:-dev}
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
+  CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
+  STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
+  S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://storage:8333}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-firma}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-firma-secret}
+  S3_BUCKET: ${S3_BUCKET:-firma-documents}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_USE_SSL: ${S3_USE_SSL:-false}
+  LOCAL_STORAGE_PATH: /app/.data/uploads
+
+x-api-volumes: &api-volumes
+  - ./apps/api/app:/app/app
+  - ./apps/api/alembic:/app/alembic
+  - ./apps/api/alembic.ini:/app/alembic.ini:ro
+
 services:
   db:
     image: postgres:16-alpine
@@ -58,27 +80,10 @@ services:
     build:
       context: ./apps/api
       dockerfile: ../../infra/docker/api.Dockerfile
-    environment:
-      ENVIRONMENT: ${ENVIRONMENT:-development}
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-firma}:${POSTGRES_PASSWORD:-firma}@db:5432/${POSTGRES_DB:-firma}
-      REDIS_URL: redis://redis:6379/0
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
-      AUTH_MODE: ${AUTH_MODE:-dev}
-      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
-      STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
-      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://storage:8333}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-firma}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-firma-secret}
-      S3_BUCKET: ${S3_BUCKET:-firma-documents}
-      S3_REGION: ${S3_REGION:-us-east-1}
-      S3_USE_SSL: ${S3_USE_SSL:-false}
-      LOCAL_STORAGE_PATH: /app/.data/uploads
+    environment: *api-environment
     ports:
       - "8000:8000"
-    volumes:
-      - ./apps/api/app:/app/app
-      - ./apps/api/alembic:/app/alembic
-      - ./apps/api/alembic.ini:/app/alembic.ini:ro
+    volumes: *api-volumes
     command:
       - /bin/sh
       - -c
@@ -102,6 +107,31 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
+
+  worker:
+    build:
+      context: ./apps/api
+      dockerfile: ../../infra/docker/api.Dockerfile
+    environment: *api-environment
+    volumes: *api-volumes
+    command:
+      [
+        "celery",
+        "-A",
+        "app.worker",
+        "worker",
+        "--loglevel=info",
+        "--concurrency=2",
+      ]
+    depends_on:
+      api:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
 
   web:
     build:

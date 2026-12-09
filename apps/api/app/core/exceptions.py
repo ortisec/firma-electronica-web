@@ -20,3 +20,7 @@ class InvalidImageError(DomainError):
 
 class InvalidPlacementError(DomainError):
     pass
+
+
+class SigningError(DomainError):
+    pass

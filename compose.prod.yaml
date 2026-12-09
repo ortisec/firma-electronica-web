@@ -19,6 +19,9 @@ services:
     volumes: !reset []
     ports: !reset []
 
+  worker:
+    volumes: !reset []
+
   proxy:
     image: nginx:1.27-alpine
     ports:

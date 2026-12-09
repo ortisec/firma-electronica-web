@@ -57,6 +57,7 @@ async def replace_placements(
             tenant_id=principal.tenant_id,
             page_count=document.page_count,
             items=payload.items,
+            actor_id=principal.user_id,
         )
     except InvalidPlacementError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc

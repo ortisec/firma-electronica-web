@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from app.models.user import User
 
 DOCUMENT_STATUS_UPLOADED = "uploaded"
+DOCUMENT_STATUS_PROCESSING = "processing"
 DOCUMENT_STATUS_SIGNED = "signed"
 DOCUMENT_STATUS_FAILED = "failed"
 

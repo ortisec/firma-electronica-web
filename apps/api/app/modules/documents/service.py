@@ -13,6 +13,8 @@ from app.core.exceptions import (
     UnsupportedFileTypeError,
 )
 from app.models import Document, DocumentVersion
+from app.models.audit import AUDIT_DOCUMENT_CREATED
+from app.services import audit
 from app.services.pdf import inspect_pdf
 from app.services.storage import Storage
 
@@ -89,6 +91,20 @@ async def create_document(
     session.add(version)
 
     try:
+        await session.flush()
+        await audit.append_event(
+            session,
+            tenant_id=principal.tenant_id,
+            document_id=document_id,
+            action=AUDIT_DOCUMENT_CREATED,
+            actor_id=principal.user_id,
+            data={
+                "filename": filename,
+                "sha256": info.sha256,
+                "pages": info.page_count,
+                "size_bytes": len(data),
+            },
+        )
         await session.commit()
     except Exception:
         await session.rollback()
@@ -138,4 +154,38 @@ async def get_original_version(
         .where(DocumentVersion.document_id == document_id)
         .order_by(DocumentVersion.version.asc())
         .limit(1)
+    )
+
+
+async def get_signed_version(
+    session: AsyncSession, *, document_id: uuid.UUID
+) -> DocumentVersion | None:
+    return await session.scalar(
+        select(DocumentVersion)
+        .where(
+            DocumentVersion.document_id == document_id,
+            DocumentVersion.kind == "signed",
+        )
+        .order_by(DocumentVersion.version.desc())
+        .limit(1)
+    )
+
+
+async def list_versions(session: AsyncSession, *, document_id: uuid.UUID) -> list[DocumentVersion]:
+    result = await session.scalars(
+        select(DocumentVersion)
+        .where(DocumentVersion.document_id == document_id)
+        .order_by(DocumentVersion.version.asc())
+    )
+    return list(result)
+
+
+async def get_version(
+    session: AsyncSession, *, document_id: uuid.UUID, version_id: uuid.UUID
+) -> DocumentVersion | None:
+    return await session.scalar(
+        select(DocumentVersion).where(
+            DocumentVersion.id == version_id,
+            DocumentVersion.document_id == document_id,
+        )
     )

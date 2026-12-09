@@ -35,6 +35,9 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 25
 
+    # Si es true, Celery ejecuta las tareas en el mismo proceso (sin worker).
+    celery_task_always_eager: bool = False
+
     storage_backend: Literal["local", "s3"] = "local"
     local_storage_path: Path = Path(".data/uploads")
     s3_endpoint_url: str | None = None
