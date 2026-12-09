@@ -1,0 +1,54 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Configuracion del servicio, leida de variables de entorno o .env."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_name: str = "Firma Electronica API"
+    app_version: str = "0.1.0"
+    environment: str = "development"
+    debug: bool = False
+    api_v1_prefix: str = "/api/v1"
+
+    database_url: str = "postgresql+asyncpg://firma:firma@localhost:5432/firma"
+    redis_url: str = "redis://localhost:6379/0"
+
+    cors_origins: str = "http://localhost:3000"
+
+    # Autenticacion: en "dev" se acepta el header X-Debug-User; en "jwt" se
+    # valida el token contra el JWKS del sistema padre.
+    auth_mode: Literal["dev", "jwt"] = "dev"
+    jwt_issuer: str = ""
+    jwt_audience: str = ""
+    jwks_url: str = ""
+
+    max_upload_mb: int = 25
+
+    storage_backend: Literal["local", "s3"] = "local"
+    local_storage_path: Path = Path(".data/uploads")
+    s3_endpoint_url: str | None = None
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    s3_bucket: str = "firma-documents"
+    s3_region: str = "us-east-1"
+    s3_use_ssl: bool = False
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
