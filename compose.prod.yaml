@@ -2,6 +2,8 @@ services:
   api:
     volumes: !reset []
     ports: !reset []
+    environment:
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost}
     command:
       - /bin/sh
       - -c
@@ -21,6 +23,11 @@ services:
 
   worker:
     volumes: !reset []
+    environment:
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost}
+
+  mailpit:
+    ports: !reset []
 
   proxy:
     image: nginx:1.27-alpine

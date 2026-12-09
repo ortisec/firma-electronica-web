@@ -1,13 +1,16 @@
+import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import Principal, get_principal
 from app.core.config import Settings, get_settings
 from app.core.exceptions import InvalidSigningRequestError
 from app.db.session import get_session
 from app.modules.documents import service as documents_service
+from app.modules.signing.tasks import send_request_email_task
 from app.modules.signing_requests import service
 from app.modules.signing_requests.schemas import (
     SigningRequestCreate,
@@ -16,7 +19,20 @@ from app.modules.signing_requests.schemas import (
     SigningRequestRead,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/documents", tags=["signing-requests"])
+
+
+async def _queue_email(request_id: uuid.UUID, token: str) -> None:
+    try:
+        await run_in_threadpool(send_request_email_task.delay, str(request_id), token)
+    except Exception:
+        logger.warning(
+            "No fue posible encolar el correo de la solicitud %s",
+            request_id,
+            exc_info=True,
+        )
 
 
 async def _require_document(
@@ -58,6 +74,7 @@ async def create_signing_request(
     except InvalidSigningRequestError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
+    await _queue_email(request.id, token)
     return SigningRequestCreated(
         **SigningRequestRead.model_validate(request).model_dump(),
         signer_url=service.signer_url(settings, token),
@@ -108,6 +125,7 @@ async def resend_signing_request(
     except InvalidSigningRequestError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
+    await _queue_email(request.id, token)
     return SigningRequestCreated(
         **SigningRequestRead.model_validate(request).model_dump(),
         signer_url=service.signer_url(settings, token),

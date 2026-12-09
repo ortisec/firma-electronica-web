@@ -6,10 +6,11 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings
 from app.core.exceptions import InvalidSigningRequestError
-from app.models import Document, Placement, Signature, SigningRequest
+from app.models import Document, Placement, Signature, SigningRequest, User
 from app.models.audit import (
     AUDIT_SIGNING_REQUEST_ACCEPTED,
     AUDIT_SIGNING_REQUEST_CANCELLED,
@@ -32,14 +33,17 @@ from app.models.signing_request import (
     SIGNING_INVITED,
     SIGNING_PROCESSING,
     SIGNING_REJECTED,
+    SIGNING_SIGNED,
     SIGNING_VIEWED,
 )
+from app.modules.signing_requests.notifications import build_signing_email
 from app.modules.signing_requests.schemas import (
     PublicPlacement,
     PublicSignature,
     PublicSigningRequest,
 )
 from app.services import audit
+from app.services.email import send_email
 
 RESENDABLE = (SIGNING_INVITED, SIGNING_VIEWED, SIGNING_EXPIRED, SIGNING_FAILED)
 
@@ -425,3 +429,39 @@ async def reject_request(
     await session.commit()
     await session.refresh(request)
     return request
+
+
+async def send_request_email(
+    session: AsyncSession,
+    *,
+    request_id: uuid.UUID,
+    token: str,
+    settings: Settings,
+) -> bool:
+    request = await session.get(SigningRequest, request_id)
+    if request is None or request.status in (
+        SIGNING_SIGNED,
+        SIGNING_REJECTED,
+        SIGNING_CANCELLED,
+        SIGNING_EXPIRED,
+        SIGNING_FAILED,
+    ):
+        return False
+
+    document = await session.get(Document, request.document_id)
+    if document is None:
+        return False
+
+    owner = await session.get(User, request.created_by) if request.created_by is not None else None
+    sender_name = (owner.full_name or owner.email) if owner is not None else "El equipo de firma"
+
+    email = build_signing_email(
+        recipient_email=request.recipient_email,
+        document_filename=document.original_filename,
+        page_count=document.page_count,
+        recipient_name=request.recipient_name,
+        signer_url=signer_url(settings, token),
+        expires_at=request.expires_at.strftime("%d/%m/%Y %H:%M UTC"),
+        sender_name=sender_name,
+    )
+    return await run_in_threadpool(send_email, email, settings=settings)

@@ -39,6 +39,16 @@ class Settings(BaseSettings):
     public_web_url: str = "http://localhost:3000"
     signing_expires_days: int = 7
 
+    # Correo transaccional. Sin SMTP_HOST los envios se omiten.
+    smtp_host: str = ""
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "Firma Electronica <firma@local.test>"
+    smtp_starttls: bool = False
+    smtp_ssl: bool = False
+    smtp_timeout: int = 10
+
     # Si es true, Celery ejecuta las tareas en el mismo proceso (sin worker).
     celery_task_always_eager: bool = False
 
