@@ -1,0 +1,14 @@
+class DomainError(Exception):
+    """Error de negocio con un mensaje apto para el cliente."""
+
+
+class InvalidPdfError(DomainError):
+    pass
+
+
+class FileTooLargeError(DomainError):
+    pass
+
+
+class UnsupportedFileTypeError(DomainError):
+    pass

@@ -3,11 +3,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 
 from app.api.v1 import router as v1_router
 from app.core.config import get_settings
 from app.db.session import engine
 from app.modules.health.router import router as health_router
+from app.services.storage import get_storage
 
 settings = get_settings()
 
@@ -21,6 +23,10 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Iniciando %s v%s", settings.app_name, settings.app_version)
+    try:
+        await run_in_threadpool(get_storage().ensure_ready)
+    except Exception:
+        logger.warning("No se pudo preparar el almacenamiento al iniciar", exc_info=True)
     yield
     await engine.dispose()
     logger.info("Servicio detenido")
