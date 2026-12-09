@@ -10,7 +10,7 @@ pequeños. Ninguna fase depende de código que aún no exista.
 Entregables:
 
 - Estructura `apps/api`, `apps/web`, `infra`, `docs`, `scripts`.
-- `compose.yaml` con PostgreSQL, Redis, MinIO, API y Web.
+- `compose.yaml` con PostgreSQL, Redis, SeaweedFS, API y Web.
 - Dockerfiles multi-stage y archivos de entorno de ejemplo.
 - Endpoint `/health` y pantalla inicial monocromática.
 
@@ -30,7 +30,7 @@ Debe responder `{"status":"ok"}` y la web debe cargar en `http://localhost:3000`
 Entregables:
 
 - Tablas `tenants`, `users`, `documents`, `document_versions` con migración.
-- Abstracción de almacenamiento local/S3 y bucket de MinIO.
+- Abstracción de almacenamiento local/S3 y bucket en SeaweedFS.
 - Endpoints `POST/GET /api/v1/documents` y descarga del original.
 - Validación de tipo, tamaño y estructura del PDF; hash SHA-256.
 - Interfaz de carga con arrastrar y soltar, progreso y tabla de documentos.

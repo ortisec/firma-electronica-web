@@ -15,7 +15,7 @@ expone su propia API, guarda sus propios datos y se integra por JWT/OIDC.
 | PDF         | pypdf, Pillow y reportlab                                |
 | Datos       | PostgreSQL 16                                            |
 | Cola        | Redis 7 + Celery                                         |
-| Archivos    | MinIO (S3) con abstracción para almacenamiento local     |
+| Archivos    | SeaweedFS (S3) con abstracción para almacenamiento local |
 | Contenedores| Docker y Docker Compose                                  |
 
 ## Estado actual
@@ -42,7 +42,8 @@ docker compose up --build
 
 - Web: <http://localhost:3000>
 - API y documentación: <http://localhost:8000/docs>
-- Consola de MinIO: <http://localhost:9001>
+- S3 compatible (SeaweedFS): <http://localhost:8333>
+- Explorador de archivos: <http://localhost:8888>
 
 ### Desarrollo local
 
@@ -66,7 +67,7 @@ npm install
 npm run dev
 ```
 
-> Para desarrollo sin MinIO usa `STORAGE_BACKEND=local` en el `.env` del API.
+> Para desarrollo sin almacenamiento S3 usa `STORAGE_BACKEND=local` en el `.env` del API.
 
 ## Estructura
 

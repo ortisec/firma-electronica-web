@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "firma",
+      "credentials": [
+        {
+          "accessKey": "firma",
+          "secretKey": "firma-secret"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write"]
+    }
+  ]
+}
