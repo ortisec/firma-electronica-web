@@ -1,0 +1,201 @@
+name: firma-electronica
+
+x-api-environment: &api-environment
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-firma}:${POSTGRES_PASSWORD:-firma}@db:5432/${POSTGRES_DB:-firma}
+  REDIS_URL: redis://redis:6379/0
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+  AUTH_MODE: ${AUTH_MODE:-dev}
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
+  CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
+  LOG_JSON: ${LOG_JSON:-false}
+  TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+  RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+  RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
+  RATE_LIMIT_DEFAULT: ${RATE_LIMIT_DEFAULT:-240}
+  RATE_LIMIT_UPLOAD: ${RATE_LIMIT_UPLOAD:-20}
+  RATE_LIMIT_PUBLIC: ${RATE_LIMIT_PUBLIC:-90}
+  RATE_LIMIT_SIGNING: ${RATE_LIMIT_SIGNING:-30}
+  CLAMAV_HOST: ${CLAMAV_HOST:-}
+  CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+  PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
+  SIGNING_EXPIRES_DAYS: ${SIGNING_EXPIRES_DAYS:-7}
+  SMTP_HOST: ${SMTP_HOST:-mailpit}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:-Firma Electronica <firma@local.test>}
+  SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+  SMTP_SSL: ${SMTP_SSL:-false}
+  STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
+  S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://storage:8333}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-firma}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-firma-secret}
+  S3_BUCKET: ${S3_BUCKET:-firma-documents}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_USE_SSL: ${S3_USE_SSL:-false}
+  LOCAL_STORAGE_PATH: /app/.data/uploads
+
+x-api-volumes: &api-volumes
+  - ./apps/api/app:/app/app
+  - ./apps/api/alembic:/app/alembic
+  - ./apps/api/alembic.ini:/app/alembic.ini:ro
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-firma}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-firma}
+      POSTGRES_DB: ${POSTGRES_DB:-firma}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-firma} -d ${POSTGRES_DB:-firma}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  antivirus:
+    image: clamav/clamav:stable
+    profiles: ["antivirus"]
+    expose:
+      - "3310"
+
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command:
+      - server
+      - -s3
+      - -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "8333:8333"
+      - "8888:8888"
+      - "9333:9333"
+    volumes:
+      - storagedata:/data
+      - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8333/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: ../../infra/docker/api.Dockerfile
+    environment: *api-environment
+    ports:
+      - "8000:8000"
+    volumes: *api-volumes
+    command:
+      - /bin/sh
+      - -c
+      - alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health').read()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  worker:
+    build:
+      context: ./apps/api
+      dockerfile: ../../infra/docker/api.Dockerfile
+    environment: *api-environment
+    volumes: *api-volumes
+    command:
+      [
+        "celery",
+        "-A",
+        "app.worker",
+        "worker",
+        "--loglevel=info",
+        "--concurrency=2",
+      ]
+    depends_on:
+      api:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.worker inspect ping -t 5 >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: ../../infra/docker/web.Dockerfile
+      target: dev
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - api
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+
+volumes:
+  pgdata:
+  redisdata:
+  storagedata:
