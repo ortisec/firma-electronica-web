@@ -298,6 +298,7 @@ async def build_public_info(session: AsyncSession, request: SigningRequest) -> P
         document_filename=document.original_filename,
         page_count=document.page_count,
         created_at=request.created_at,
+        rejection_reason=request.rejection_reason,
         placements=[
             PublicPlacement(
                 signature_id=placement.signature_id,

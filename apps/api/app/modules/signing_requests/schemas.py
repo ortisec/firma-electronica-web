@@ -60,6 +60,7 @@ class PublicSigningRequest(BaseModel):
     document_filename: str
     page_count: int
     created_at: datetime
+    rejection_reason: str | None = None
     placements: list[PublicPlacement]
     signatures: list[PublicSignature]
 
