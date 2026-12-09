@@ -1,6 +1,7 @@
 services:
   api:
-    volumes: []
+    volumes: !reset []
+    ports: !reset []
     command:
       - /bin/sh
       - -c
@@ -15,7 +16,8 @@ services:
         NEXT_PUBLIC_API_URL: ""
     environment:
       NEXT_PUBLIC_API_URL: ""
-    volumes: []
+    volumes: !reset []
+    ports: !reset []
 
   proxy:
     image: nginx:1.27-alpine
