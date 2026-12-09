@@ -1,3 +1,4 @@
+import time
 from abc import ABC, abstractmethod
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
@@ -73,9 +74,27 @@ class S3Storage(Storage):
         )
 
     def ensure_ready(self) -> None:
+        last_error: Exception | None = None
+
+        for _ in range(5):
+            try:
+                self._ensure_bucket()
+                return
+            except Exception as exc:  # el servicio S3 puede tardar en arrancar
+                last_error = exc
+                time.sleep(1)
+
+        if last_error is not None:
+            raise last_error
+
+    def _ensure_bucket(self) -> None:
         try:
             self.client.head_bucket(Bucket=self.bucket)
-        except ClientError:
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code")
+            if code not in {"404", "NoSuchBucket", "NotFound"}:
+                raise
+
             kwargs = {}
             if self.client.meta.region_name != "us-east-1":
                 kwargs["CreateBucketConfiguration"] = {
