@@ -3,14 +3,14 @@ import type {
   SignatureList,
   SignatureRead,
 } from "@/features/signatures/types";
-import { API_BASE, ApiError, extractDetail } from "@/lib/api";
+import { API_BASE, ApiError, apiFetch, extractDetail } from "@/lib/api";
 
 export function signatureFileUrl(signatureId: string): string {
   return `${API_BASE}/api/v1/signatures/${signatureId}/file`;
 }
 
 export async function listSignatures(limit = 100): Promise<SignatureList> {
-  const response = await fetch(`${API_BASE}/api/v1/signatures?limit=${limit}`, {
+  const response = await apiFetch(`${API_BASE}/api/v1/signatures?limit=${limit}`, {
     cache: "no-store",
   });
 
@@ -37,7 +37,7 @@ export async function createSignature(input: {
   form.append("kind", input.kind);
   form.append("remove_background", String(input.removeBackground ?? false));
 
-  const response = await fetch(`${API_BASE}/api/v1/signatures`, {
+  const response = await apiFetch(`${API_BASE}/api/v1/signatures`, {
     method: "POST",
     body: form,
   });
@@ -54,7 +54,7 @@ export async function createSignature(input: {
 }
 
 export async function deleteSignature(signatureId: string): Promise<void> {
-  const response = await fetch(`${API_BASE}/api/v1/signatures/${signatureId}`, {
+  const response = await apiFetch(`${API_BASE}/api/v1/signatures/${signatureId}`, {
     method: "DELETE",
   });
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { CopyIcon, RefreshIcon, TrashIcon } from "@/components/icons";
+import { AlertIcon, CopyIcon, LinkIcon, MailIcon, RefreshIcon, TrashIcon } from "@/components/icons";
 import { buttonClasses } from "@/components/ui/button";
 import { getDocument } from "@/features/documents/api";
 import type { DocumentRead } from "@/features/documents/types";
@@ -39,20 +39,23 @@ function formatMoment(iso: string): string {
 }
 
 function StatusChip({ status }: { status: SigningRequestStatus }) {
-  const filled = status === "signed";
+  const signed = status === "signed";
+  const negative = status === "rejected" || status === "failed";
+
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em]",
-        filled
-          ? "border-ink bg-ink text-paper"
-          : status === "rejected" || status === "failed"
-            ? "border-line bg-mist text-ash"
-            : "border-line bg-paper text-ink",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border px-2 py-0.5 text-[10px] font-medium",
+        signed && "border-seal bg-seal text-paper",
+        negative && "border-seal/30 bg-seal-wash text-seal-deep",
+        !signed && !negative && "border-line bg-wash text-ink",
       )}
     >
       <span
-        className={cn("size-1.5", filled ? "bg-paper" : "bg-ink")}
+        className={cn(
+          "size-1.5 rounded-full",
+          signed ? "bg-paper" : negative ? "bg-seal" : "bg-ink",
+        )}
         aria-hidden="true"
       />
       {STATUS_LABELS[status]}
@@ -77,6 +80,8 @@ export function SigningRequestPanel({
   const [link, setLink] = useState<string | null>(null);
   const [linkEmail, setLinkEmail] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const list = await listSigningRequests(documentId);
@@ -148,9 +153,7 @@ export function SigningRequestPanel({
       setName("");
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "No fue posible crear la solicitud",
+        cause instanceof Error ? cause.message : "No fue posible crear la solicitud",
       );
     } finally {
       setSending(false);
@@ -169,22 +172,13 @@ export function SigningRequestPanel({
       setCopied(false);
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "No fue posible reenviar la solicitud",
+        cause instanceof Error ? cause.message : "No fue posible reenviar la solicitud",
       );
     }
   }
 
   async function handleCancel(request: SigningRequest) {
-    if (
-      !window.confirm(
-        `¿Cancelar la solicitud enviada a ${request.recipient_email}?`,
-      )
-    ) {
-      return;
-    }
-
+    setCancellingId(request.id);
     setError(null);
     try {
       const updated = await cancelSigningRequest(documentId, request.id);
@@ -195,12 +189,13 @@ export function SigningRequestPanel({
         setLink(null);
         setLinkEmail(null);
       }
+      setConfirmingId(null);
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "No fue posible cancelar la solicitud",
+        cause instanceof Error ? cause.message : "No fue posible cancelar la solicitud",
       );
+    } finally {
+      setCancellingId(null);
     }
   }
 
@@ -216,10 +211,10 @@ export function SigningRequestPanel({
   }
 
   return (
-    <section className="border border-line bg-paper">
-      <header className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="text-sm font-medium">Solicitudes de firma</h2>
-        <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ash">
+    <section className="overflow-hidden rounded-[4px] border border-line bg-paper">
+      <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <h2 className="font-sans text-sm font-medium">Solicitudes de firma</h2>
+        <span className="text-[11px] text-ash">
           {items.length} enviada{items.length === 1 ? "" : "s"}
         </span>
       </header>
@@ -227,7 +222,7 @@ export function SigningRequestPanel({
       {loading ? (
         <p className="p-4 text-xs text-ash">Cargando solicitudes…</p>
       ) : (
-        <div className="divide-y divide-line">
+        <div>
           {items.length === 0 ? (
             <p className="p-4 text-xs leading-relaxed text-ash">
               Aún no envió este documento a ningún firmante.
@@ -242,11 +237,11 @@ export function SigningRequestPanel({
                         {item.recipient_name ?? item.recipient_email}
                       </p>
                       {item.recipient_name && (
-                        <p className="truncate font-mono text-[10px] text-ash">
+                        <p className="truncate text-[11px] text-ash">
                           {item.recipient_email}
                         </p>
                       )}
-                      <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.12em] text-ash">
+                      <p className="mt-1 text-[10px] text-ash">
                         {item.responded_at
                           ? `Respondió ${formatMoment(item.responded_at)}`
                           : `Vence ${formatMoment(item.expires_at)}`}
@@ -256,29 +251,54 @@ export function SigningRequestPanel({
                   </div>
 
                   {item.rejection_reason && (
-                    <p className="border border-line bg-mist px-2 py-1.5 text-[11px] leading-relaxed text-ink">
+                    <p className="rounded-[2px] bg-wash px-2 py-1.5 text-[11px] leading-relaxed text-ink">
                       {item.rejection_reason}
                     </p>
                   )}
 
                   {ACTIVE.includes(item.status) && (
-                    <div className="flex items-center gap-3 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => void handleResend(item)}
-                        className="inline-flex cursor-pointer items-center gap-1 font-mono text-[9px] uppercase tracking-[0.12em] text-ash underline underline-offset-4 hover:text-ink"
-                      >
-                        <RefreshIcon className="size-3" />
-                        Reenviar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleCancel(item)}
-                        className="inline-flex cursor-pointer items-center gap-1 font-mono text-[9px] uppercase tracking-[0.12em] text-ash underline underline-offset-4 hover:text-ink"
-                      >
-                        <TrashIcon className="size-3" />
-                        Cancelar
-                      </button>
+                    <div className="pt-0.5">
+                      {confirmingId === item.id ? (
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => void handleCancel(item)}
+                            disabled={cancellingId === item.id}
+                            className="cursor-pointer text-[10px] font-medium text-seal underline underline-offset-4 disabled:opacity-40"
+                          >
+                            {cancellingId === item.id
+                              ? "Cancelando…"
+                              : "Confirmar cancelación"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingId(null)}
+                            disabled={cancellingId === item.id}
+                            className="cursor-pointer text-[10px] text-ash underline underline-offset-4 hover:text-ink disabled:opacity-40"
+                          >
+                            Volver
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => void handleResend(item)}
+                            className="inline-flex cursor-pointer items-center gap-1 text-[10px] text-ash transition-colors hover:text-ink"
+                          >
+                            <RefreshIcon className="size-3" />
+                            Reenviar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingId(item.id)}
+                            className="inline-flex cursor-pointer items-center gap-1 text-[10px] text-ash transition-colors hover:text-ink"
+                          >
+                            <TrashIcon className="size-3" />
+                            Cancelar
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </li>
@@ -287,8 +307,9 @@ export function SigningRequestPanel({
           )}
 
           {link && (
-            <div className="space-y-2 border-t border-line bg-mist/50 p-3">
-              <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-ash">
+            <div className="space-y-2 border-t border-line bg-wash/50 p-3">
+              <p className="flex items-center gap-1.5 text-[10px] text-ash">
+                <LinkIcon className="size-3" />
                 Enlace para {linkEmail}
               </p>
               <div className="flex items-center gap-2">
@@ -296,14 +317,15 @@ export function SigningRequestPanel({
                   readOnly
                   value={link}
                   onFocus={(event) => event.currentTarget.select()}
-                  className="min-w-0 flex-1 border border-line bg-paper px-2 py-1.5 font-mono text-[10px] text-ink"
+                  className="field min-w-0 flex-1 px-2 py-1.5 font-mono text-[10px]"
                 />
                 <button
                   type="button"
                   onClick={() => void copyLink()}
                   className={buttonClasses({
                     variant: "secondary",
-                    className: "h-8 shrink-0 px-2 text-[10px]",
+                    className: "shrink-0 px-2 text-[10px]",
+                    size: "sm",
                   })}
                 >
                   <CopyIcon className="size-3.5" />
@@ -316,30 +338,34 @@ export function SigningRequestPanel({
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-2 p-3">
-            <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-ash">
+          <form onSubmit={handleSubmit} className="space-y-2 border-t border-line p-3">
+            <p className="flex items-center gap-1.5 text-[11px] font-medium text-ash">
+              <MailIcon className="size-3.5" />
               Enviar a un firmante
             </p>
             <input
               type="email"
               required
+              aria-label="Correo del firmante"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="correo@ejemplo.com"
-              className="w-full border border-line bg-paper px-3 py-2 text-xs outline-none focus:border-ink"
+              className="field py-2 text-xs"
             />
             <input
               type="text"
+              aria-label="Nombre del firmante (opcional)"
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Nombre del firmante (opcional)"
-              className="w-full border border-line bg-paper px-3 py-2 text-xs outline-none focus:border-ink"
+              className="field py-2 text-xs"
             />
             <div className="flex items-center gap-2">
               <select
                 value={days}
+                aria-label="Vigencia del enlace"
                 onChange={(event) => setDays(Number(event.target.value))}
-                className="h-9 flex-1 cursor-pointer border border-line bg-paper px-2 text-xs outline-none focus:border-ink"
+                className="field flex-1 cursor-pointer py-2 text-xs"
               >
                 <option value={3}>Vence en 3 días</option>
                 <option value={7}>Vence en 7 días</option>
@@ -350,8 +376,8 @@ export function SigningRequestPanel({
                 type="submit"
                 disabled={sending || hasActive}
                 className={buttonClasses({
-                  className:
-                    "h-9 shrink-0 px-3 text-xs disabled:pointer-events-none disabled:opacity-40",
+                  className: "shrink-0 text-[11px]",
+                  size: "sm",
                 })}
               >
                 {sending ? "Enviando…" : "Enviar enlace"}
@@ -359,15 +385,18 @@ export function SigningRequestPanel({
             </div>
             {hasActive && (
               <p className="text-[10px] leading-relaxed text-ash">
-                Hay una solicitud activa. Cancele o espere su respuesta para
-                enviar otra.
+                Hay una solicitud activa. Cancele o espere su respuesta para enviar
+                otra.
               </p>
             )}
-            {error && (
-              <p className="border border-line bg-mist px-2 py-1.5 text-[11px] leading-relaxed text-ink">
-                {error}
-              </p>
-            )}
+            <div aria-live="polite">
+              {error && (
+                <p className="flex items-start gap-2 rounded-[2px] border border-seal/30 bg-seal-wash/70 px-2.5 py-2 text-[11px] leading-relaxed text-seal-deep">
+                  <AlertIcon className="mt-0.5 size-3.5 shrink-0" />
+                  {error}
+                </p>
+              )}
+            </div>
           </form>
         </div>
       )}

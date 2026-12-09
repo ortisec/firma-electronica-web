@@ -1,4 +1,4 @@
-import { API_BASE, ApiError, extractDetail } from "@/lib/api";
+import { API_BASE, ApiError, apiFetch, extractDetail } from "@/lib/api";
 
 export type PublicSignature = {
   id: string;
@@ -58,7 +58,7 @@ export function publicSignedUrl(token: string): string {
 }
 
 export async function getPublicSigning(token: string): Promise<PublicSigningRequest> {
-  const response = await fetch(`${API_BASE}/api/v1/sign/${token}`, {
+  const response = await apiFetch(`${API_BASE}/api/v1/sign/${token}`, {
     cache: "no-store",
   });
 
@@ -72,7 +72,7 @@ export async function getPublicSigning(token: string): Promise<PublicSigningRequ
 export async function markPublicViewed(
   token: string,
 ): Promise<PublicSigningRequest> {
-  const response = await fetch(`${API_BASE}/api/v1/sign/${token}/view`, {
+  const response = await apiFetch(`${API_BASE}/api/v1/sign/${token}/view`, {
     method: "POST",
   });
 
@@ -87,7 +87,7 @@ export async function acceptPublicSigning(
   token: string,
   fullName: string,
 ): Promise<PublicSigningRequest> {
-  const response = await fetch(`${API_BASE}/api/v1/sign/${token}/accept`, {
+  const response = await apiFetch(`${API_BASE}/api/v1/sign/${token}/accept`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ full_name: fullName }),
@@ -104,7 +104,7 @@ export async function rejectPublicSigning(
   token: string,
   reason: string,
 ): Promise<PublicSigningRequest> {
-  const response = await fetch(`${API_BASE}/api/v1/sign/${token}/reject`, {
+  const response = await apiFetch(`${API_BASE}/api/v1/sign/${token}/reject`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reason }),

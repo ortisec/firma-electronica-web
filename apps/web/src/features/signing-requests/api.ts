@@ -1,4 +1,4 @@
-import { API_BASE, ApiError, extractDetail } from "@/lib/api";
+import { API_BASE, ApiError, apiFetch, extractDetail } from "@/lib/api";
 
 export type SigningRequestStatus =
   | "invited"
@@ -39,7 +39,7 @@ async function parseError(response: Response, fallback: string): Promise<ApiErro
 export async function listSigningRequests(
   documentId: string,
 ): Promise<SigningRequestList> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE}/api/v1/documents/${documentId}/signing-requests`,
     { cache: "no-store" },
   );
@@ -59,7 +59,7 @@ export async function createSigningRequest(
     expires_in_days?: number;
   },
 ): Promise<SigningRequestCreated> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE}/api/v1/documents/${documentId}/signing-requests`,
     {
       method: "POST",
@@ -79,7 +79,7 @@ export async function resendSigningRequest(
   documentId: string,
   requestId: string,
 ): Promise<SigningRequestCreated> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE}/api/v1/documents/${documentId}/signing-requests/${requestId}/resend`,
     { method: "POST" },
   );
@@ -95,7 +95,7 @@ export async function cancelSigningRequest(
   documentId: string,
   requestId: string,
 ): Promise<SigningRequest> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE}/api/v1/documents/${documentId}/signing-requests/${requestId}`,
     { method: "DELETE" },
   );

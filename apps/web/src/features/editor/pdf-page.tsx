@@ -69,14 +69,15 @@ export function PdfPageSurface({
   return (
     <div
       data-page-surface
-      className="relative mx-auto bg-paper shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+      aria-busy={rendering}
+      className="relative mx-auto bg-white shadow-[0_14px_40px_-26px_rgba(22,36,44,0.65)]"
       style={{ width: cssWidth, height: height || undefined }}
     >
       <canvas ref={canvasRef} className="block" />
       {children}
       {rendering && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-paper/60">
-          <span className="border border-line bg-paper px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
+          <span className="rounded-[2px] border border-line bg-paper px-3 py-1.5 text-[11px] text-ash">
             Cargando página
           </span>
         </div>

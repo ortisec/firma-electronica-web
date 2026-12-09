@@ -154,13 +154,13 @@ export function PlacementBox({
       onPointerUp={locked ? undefined : handleUp}
       onPointerCancel={locked ? undefined : handleUp}
       className={
-        "absolute select-none outline-none " +
+        "absolute select-none rounded-[1px] outline-none " +
         (locked
           ? "cursor-default"
           : "cursor-move touch-none transition-shadow " +
             (selected
-              ? "ring-2 ring-ink"
-              : "ring-1 ring-ink/15 hover:ring-ink/50 focus-visible:ring-2 focus-visible:ring-ink"))
+              ? "ring-2 ring-seal"
+              : "ring-1 ring-ink/20 hover:ring-ink/50 focus-visible:ring-2 focus-visible:ring-seal"))
       }
       style={{
         left: `${placement.x * 100}%`,
@@ -182,7 +182,7 @@ export function PlacementBox({
         <span
           aria-hidden="true"
           onPointerDown={(event) => begin(event, "resize")}
-          className="absolute -bottom-1.5 -right-1.5 size-3 cursor-nwse-resize border border-ink bg-paper"
+          className="absolute -bottom-2 -right-2 size-3.5 cursor-nwse-resize rounded-[1px] border-2 border-seal bg-paper shadow-[0_1px_2px_rgba(22,36,44,0.25)]"
         />
       )}
     </div>

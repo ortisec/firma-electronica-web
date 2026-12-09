@@ -2,12 +2,12 @@
 
 import { useRef, useState, type DragEvent, type RefObject } from "react";
 
-import { CheckIcon, FileIcon, UploadIcon } from "@/components/icons";
+import { AlertIcon, CheckIcon, UploadIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { MAX_UPLOAD_MB, uploadDocument } from "@/features/documents/api";
 import type { DocumentRead } from "@/features/documents/types";
-import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { formatBytes } from "@/lib/format";
 
 type UploadState =
   | { status: "idle" }
@@ -65,130 +65,137 @@ export function UploadDropzone({
     if (file) void handleFile(file);
   }
 
-  if (state.status === "done") {
-    return (
-      <div className="border border-ink bg-ink p-6 text-paper sm:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-4">
-            <span className="mt-0.5 grid size-9 shrink-0 place-items-center border border-paper/25">
-              <CheckIcon className="size-4" />
-            </span>
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper/50">
-                Documento cargado
-              </p>
-              <p className="mt-1.5 text-sm font-medium">{state.document.original_filename}</p>
-              <p className="mt-1 text-xs text-paper/60">
-                {state.document.page_count} página{state.document.page_count === 1 ? "" : "s"} ·{" "}
-                {formatBytes(state.document.size_bytes)} · SHA-256{" "}
-                {state.document.sha256.slice(0, 12)}…
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              className="border-paper/30 bg-transparent text-paper hover:bg-paper/10"
-              onClick={() => setState({ status: "idle" })}
-            >
-              Subir otro
-            </Button>
-            <Button
-              variant="secondary"
-              className="border-paper bg-paper text-ink hover:bg-paper/90"
-              onClick={() => inputRef.current?.click()}
-            >
-              Seleccionar PDF
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const uploading = state.status === "uploading";
+  const doneDocument = state.status === "done" ? state.document : null;
 
   return (
     <div>
-      <label
-        htmlFor="document-file"
-        onDragEnter={(event) => {
-          event.preventDefault();
-          dragDepth.current += 1;
-          setDragging(true);
+      {/* El input vive fuera del panel para que el botón superior siga funcionando. */}
+      <input
+        ref={inputRef}
+        id="document-file"
+        type="file"
+        accept="application/pdf,.pdf"
+        className="sr-only"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void handleFile(file);
+          event.target.value = "";
         }}
-        onDragOver={(event) => event.preventDefault()}
-        onDragLeave={(event) => {
-          event.preventDefault();
-          dragDepth.current -= 1;
-          if (dragDepth.current <= 0) setDragging(false);
-        }}
-        onDrop={onDrop}
-        className={cn(
-          "relative flex min-h-44 cursor-pointer flex-col items-center justify-center gap-4 border border-dashed px-6 py-10 text-center transition-colors",
-          dragging
-            ? "border-ink bg-mist"
-            : "border-ink/30 bg-paper hover:border-ink hover:bg-mist/60",
-          uploading && "pointer-events-none opacity-70",
-        )}
-      >
-        <input
-          ref={inputRef}
-          id="document-file"
-          type="file"
-          accept="application/pdf,.pdf"
-          className="sr-only"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void handleFile(file);
-            event.target.value = "";
-          }}
-        />
+      />
 
-        <span className="grid size-11 place-items-center border border-line bg-paper">
-          <UploadIcon className={cn("size-5", dragging ? "text-ink" : "text-ash")} />
-        </span>
-
-        {uploading ? (
-          <div className="w-full max-w-sm">
-            <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
-              <span className="max-w-[70%] truncate normal-case tracking-normal">
-                {state.fileName}
+      {doneDocument ? (
+        <div
+          aria-live="polite"
+          className="rounded-[4px] border border-line bg-paper p-5 shadow-[0_10px_30px_-24px_rgba(22,36,44,0.5)] sm:p-6"
+        >
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-4">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full border border-seal/45 bg-seal-wash text-seal">
+                <CheckIcon className="size-5" />
               </span>
-              <span className="tabular-nums">{state.progress}%</span>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-seal-deep">Documento cargado</p>
+                <p className="mt-1 truncate font-display text-lg font-medium">
+                  {doneDocument.original_filename}
+                </p>
+                <p className="mt-1 text-xs text-ash">
+                  {doneDocument.page_count} página
+                  {doneDocument.page_count === 1 ? "" : "s"} ·{" "}
+                  {formatBytes(doneDocument.size_bytes)} · SHA-256{" "}
+                  {doneDocument.sha256.slice(0, 12)}…
+                </p>
+              </div>
             </div>
-            <div className="mt-2 h-1 w-full bg-line">
-              <div
-                className="h-1 bg-ink transition-[width] duration-150"
-                style={{ width: `${state.progress}%` }}
-              />
+            <div className="flex shrink-0 gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setState({ status: "idle" })}
+              >
+                Subir otro
+              </Button>
+              <Button size="sm" onClick={() => inputRef.current?.click()}>
+                Seleccionar PDF
+              </Button>
             </div>
           </div>
-        ) : (
-          <>
-            <div>
-              <p className="text-sm font-medium">
-                Arrastre su PDF aquí o haga clic para seleccionarlo
-              </p>
-              <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
-                PDF · Máximo {MAX_UPLOAD_MB} MB
-              </p>
-            </div>
-            <span className="inline-flex h-9 items-center border border-ink px-4 text-xs font-medium">
-              Seleccionar archivo
-            </span>
-          </>
-        )}
-      </label>
-
-      {state.status === "error" && (
-        <div
-          role="alert"
-          className="mt-3 flex items-start gap-3 border border-ink bg-mist px-4 py-3 text-sm"
-        >
-          <FileIcon className="mt-0.5 size-4 shrink-0" />
-          <p>{state.message}</p>
         </div>
+      ) : (
+        <>
+          <label
+            htmlFor="document-file"
+            onDragEnter={(event) => {
+              event.preventDefault();
+              dragDepth.current += 1;
+              setDragging(true);
+            }}
+            onDragOver={(event) => event.preventDefault()}
+            onDragLeave={(event) => {
+              event.preventDefault();
+              dragDepth.current -= 1;
+              if (dragDepth.current <= 0) setDragging(false);
+            }}
+            onDrop={onDrop}
+            className={cn(
+              "relative flex min-h-[204px] cursor-pointer flex-col items-center justify-center gap-4 rounded-[4px] border border-dashed px-6 py-9 text-center transition-colors",
+              dragging
+                ? "border-seal bg-seal-wash/60"
+                : "border-line-strong bg-paper hover:border-ink hover:bg-wash/40",
+              uploading && "pointer-events-none",
+            )}
+          >
+            <span
+              className={cn(
+                "grid size-12 place-items-center rounded-[3px] transition-colors",
+                dragging
+                  ? "bg-seal text-paper"
+                  : "border border-line bg-wash text-ink",
+              )}
+            >
+              <UploadIcon className="size-5" />
+            </span>
+
+            {uploading ? (
+              <div className="w-full max-w-sm" role="status" aria-live="polite">
+                <div className="flex items-center justify-between gap-3 text-xs text-ash">
+                  <span className="max-w-[70%] truncate">{state.fileName}</span>
+                  <span className="font-mono tabular-nums">{state.progress}%</span>
+                </div>
+                <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-line">
+                  <div
+                    className="h-1 rounded-full bg-seal transition-[width] duration-150"
+                    style={{ width: `${state.progress}%` }}
+                  />
+                </div>
+                <p className="mt-2 text-[11px] text-ash">Subiendo el documento…</p>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <p className="font-display text-lg font-medium">
+                    Arrastre su PDF aquí
+                  </p>
+                  <p className="mt-1 text-sm text-ash">o elíjalo desde su equipo</p>
+                </div>
+                <span className="inline-flex h-9 items-center rounded-[3px] border border-line-strong px-4 text-xs font-medium">
+                  Seleccionar archivo
+                </span>
+                <p className="text-[11px] text-ash">PDF, hasta {MAX_UPLOAD_MB} MB</p>
+              </>
+            )}
+          </label>
+
+          {state.status === "error" && (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-3 rounded-[3px] border border-seal/35 bg-seal-wash/70 px-4 py-3 text-sm text-seal-deep"
+            >
+              <AlertIcon className="mt-0.5 size-4 shrink-0" />
+              <p>{state.message}</p>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

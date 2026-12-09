@@ -1,5 +1,5 @@
 import type { DocumentList, DocumentRead } from "@/features/documents/types";
-import { API_BASE, ApiError, MAX_UPLOAD_MB, extractDetail } from "@/lib/api";
+import { API_BASE, ApiError, apiFetch, MAX_UPLOAD_MB, extractDetail } from "@/lib/api";
 
 export { MAX_UPLOAD_MB };
 
@@ -12,7 +12,7 @@ export function signedDocumentFileUrl(documentId: string): string {
 }
 
 export async function listDocuments(limit = 100): Promise<DocumentList> {
-  const response = await fetch(`${API_BASE}/api/v1/documents?limit=${limit}`, {
+  const response = await apiFetch(`${API_BASE}/api/v1/documents?limit=${limit}`, {
     cache: "no-store",
   });
 
@@ -28,7 +28,7 @@ export async function listDocuments(limit = 100): Promise<DocumentList> {
 }
 
 export async function getDocument(documentId: string): Promise<DocumentRead> {
-  const response = await fetch(`${API_BASE}/api/v1/documents/${documentId}`, {
+  const response = await apiFetch(`${API_BASE}/api/v1/documents/${documentId}`, {
     cache: "no-store",
   });
 
@@ -44,7 +44,7 @@ export async function getDocument(documentId: string): Promise<DocumentRead> {
 }
 
 export async function signDocument(documentId: string): Promise<DocumentRead> {
-  const response = await fetch(`${API_BASE}/api/v1/documents/${documentId}/sign`, {
+  const response = await apiFetch(`${API_BASE}/api/v1/documents/${documentId}/sign`, {
     method: "POST",
   });
 

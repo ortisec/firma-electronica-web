@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { UploadIcon } from "@/components/icons";
+import { SectionMark } from "@/components/rule";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
@@ -43,8 +44,12 @@ export function DocumentsView() {
   }, [load]);
 
   function handleUploaded(document: DocumentRead) {
-    setDocuments((current) => [document, ...current.filter((item) => item.id !== document.id)]);
-    setTotal((current) => current + 1);
+    const alreadyListed = documents.some((item) => item.id === document.id);
+    setDocuments((current) => [
+      document,
+      ...current.filter((item) => item.id !== document.id),
+    ]);
+    if (!alreadyListed) setTotal((current) => current + 1);
   }
 
   const pages = documents.reduce((sum, document) => sum + document.page_count, 0);
@@ -60,46 +65,42 @@ export function DocumentsView() {
     <div className="flex min-h-dvh flex-col">
       <SiteHeader active="documents" />
 
-      <main className="flex-1">
-        <div className="mx-auto max-w-6xl px-6 py-12 lg:py-16">
+      <main id="contenido" tabIndex={-1} className="flex-1">
+        <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 lg:py-16">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-ash">
-                Panel
-              </p>
-              <h1 className="mt-3 text-4xl font-semibold tracking-tight">Documentos</h1>
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-ash">
-                Suba un PDF para preparar la firma. El original se conserva intacto y cada
-                archivo queda identificado con su huella SHA-256.
+              <SectionMark>Panel</SectionMark>
+              <h1 className="mt-3 text-4xl font-semibold sm:text-5xl">Documentos</h1>
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-ash">
+                Suba un PDF para preparar la firma. El original se conserva intacto y
+                cada archivo queda identificado con su huella SHA-256.
               </p>
             </div>
             <Button onClick={() => inputRef.current?.click()}>
               <UploadIcon className="size-4" />
-              Nuevo documento
+              Subir PDF
             </Button>
           </div>
 
-          <div className="mt-9">
+          <div className="mt-8">
             <UploadDropzone inputRef={inputRef} onUploaded={handleUploaded} />
           </div>
 
-          <dl className="mt-8 grid gap-px border border-line bg-line sm:grid-cols-3">
+          <dl className="mt-8 grid grid-cols-3 divide-x divide-line border-y border-line">
             {stats.map((stat) => (
-              <div key={stat.label} className="bg-paper px-5 py-4">
-                <dt className="font-mono text-[9px] uppercase tracking-[0.18em] text-ash">
-                  {stat.label}
-                </dt>
+              <div key={stat.label} className="px-4 py-4 first:pl-0 last:pr-0">
+                <dt className="text-xs text-ash">{stat.label}</dt>
                 <dd className="mt-1.5 font-mono text-xl tabular-nums">{stat.value}</dd>
               </div>
             ))}
           </dl>
 
           <section className="mt-10" aria-labelledby="documents-heading">
-            <div className="mb-3 flex items-baseline justify-between">
-              <h2 id="documents-heading" className="text-sm font-medium">
+            <div className="mb-3 flex items-baseline justify-between gap-4">
+              <h2 id="documents-heading" className="text-lg font-medium">
                 Todos los documentos
               </h2>
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ash">
+              <span className="text-xs text-ash">
                 {total} {total === 1 ? "archivo" : "archivos"}
               </span>
             </div>

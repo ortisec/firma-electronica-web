@@ -14,6 +14,20 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Envuelve fetch para que una caída de red no llegue a la interfaz como el
+ * mensaje crudo del navegador ("Failed to fetch").
+ */
+export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch {
+    throw new ApiError(
+      "No fue posible conectar con el servidor. Revise su conexión e intente de nuevo.",
+    );
+  }
+}
+
 export function extractDetail(body: unknown): string | null {
   if (!body || typeof body !== "object") return null;
 

@@ -1,8 +1,8 @@
 import type { PlacementInput, PlacementList } from "@/features/editor/types";
-import { API_BASE, ApiError, extractDetail } from "@/lib/api";
+import { API_BASE, ApiError, apiFetch, extractDetail } from "@/lib/api";
 
 export async function listPlacements(documentId: string): Promise<PlacementList> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE}/api/v1/documents/${documentId}/placements`,
     { cache: "no-store" },
   );
@@ -22,7 +22,7 @@ export async function savePlacements(
   documentId: string,
   items: PlacementInput[],
 ): Promise<PlacementList> {
-  const response = await fetch(
+  const response = await apiFetch(
     `${API_BASE}/api/v1/documents/${documentId}/placements`,
     {
       method: "PUT",

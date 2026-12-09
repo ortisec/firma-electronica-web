@@ -3,13 +3,19 @@ import { cn } from "@/lib/cn";
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("flex items-center gap-2.5", className)}>
-      <span className="grid size-9 place-items-center bg-ink text-paper">
-        <SignatureIcon className="size-5" />
+    <span className={cn("flex items-center gap-3", className)}>
+      <span className="relative grid size-10 place-items-center rounded-[4px] bg-ink text-paper shadow-[0_1px_0_rgba(22,36,44,0.18)]">
+        <SignatureIcon className="size-6" />
+        <span
+          aria-hidden="true"
+          className="absolute -right-1 -top-1 size-2.5 rounded-full bg-seal ring-2 ring-paper"
+        />
       </span>
       <span className="leading-none">
-        <span className="block text-[15px] font-semibold tracking-tight">Firma</span>
-        <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.22em] text-ash">
+        <span className="block font-display text-[20px] font-semibold tracking-[-0.01em]">
+          Firma
+        </span>
+        <span className="mt-1 block text-[11px] leading-none text-ash">
           electrónica
         </span>
       </span>

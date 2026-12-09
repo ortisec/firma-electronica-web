@@ -14,15 +14,25 @@ import {
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
 import {
+  ArrowLeft,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   CopyIcon,
+  DownloadIcon,
+  LockIcon,
   RefreshIcon,
   SignatureIcon,
   TrashIcon,
 } from "@/components/icons";
 import { SiteHeader } from "@/components/site-header";
 import { buttonClasses } from "@/components/ui/button";
-import { documentFileUrl, getDocument, signDocument, signedDocumentFileUrl } from "@/features/documents/api";
+import {
+  documentFileUrl,
+  getDocument,
+  signDocument,
+  signedDocumentFileUrl,
+} from "@/features/documents/api";
 import type { DocumentRead } from "@/features/documents/types";
 import { listPlacements, savePlacements } from "@/features/editor/api";
 import { PageThumbnail } from "@/features/editor/page-thumbnail";
@@ -33,6 +43,7 @@ import type { Placement, PlacementInput } from "@/features/editor/types";
 import { listSignatures, signatureFileUrl } from "@/features/signatures/api";
 import type { SignatureRead } from "@/features/signatures/types";
 import { SigningRequestPanel } from "@/features/signing-requests/signing-request-panel";
+import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format";
 
@@ -162,7 +173,7 @@ function normalizeRotation(value: number) {
 }
 
 const toolbarButton =
-  "grid size-8 cursor-pointer place-items-center border border-transparent text-ink transition-colors hover:border-line hover:bg-mist disabled:pointer-events-none disabled:opacity-30";
+  "grid size-8 cursor-pointer place-items-center rounded-[3px] border border-transparent text-ink transition-colors hover:border-line hover:bg-wash disabled:pointer-events-none disabled:opacity-30";
 
 function SaveStatus({
   state,
@@ -179,11 +190,15 @@ function SaveStatus({
   } as const;
 
   return (
-    <span className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ash">
+    <span
+      role="status"
+      aria-live="polite"
+      className="inline-flex items-center gap-2 rounded-[2px] border border-line bg-wash/60 px-2.5 py-1 text-xs text-ash"
+    >
       <span
         className={cn(
-          "size-1.5",
-          state === "saved" ? "bg-ink" : "bg-ash",
+          "size-1.5 rounded-full",
+          state === "saved" ? "bg-ink" : state === "error" ? "bg-seal" : "bg-ash",
           state === "saving" && "animate-pulse",
         )}
         aria-hidden="true"
@@ -193,7 +208,7 @@ function SaveStatus({
         <button
           type="button"
           onClick={onRetry}
-          className="cursor-pointer underline underline-offset-4 hover:text-ink"
+          className="cursor-pointer text-[11px] text-seal underline underline-offset-2"
         >
           Reintentar
         </button>
@@ -204,11 +219,15 @@ function SaveStatus({
 
 function CenteredPanel({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 items-center justify-center px-6 py-24">
-      <div className="w-full max-w-sm border border-line bg-paper p-8 text-center">
+    <main
+      id="contenido"
+      tabIndex={-1}
+      className="flex flex-1 items-center justify-center px-5 py-24"
+    >
+      <div className="w-full max-w-sm rounded-[4px] border border-line bg-paper p-8 text-center shadow-[0_18px_50px_-40px_rgba(22,36,44,0.6)]">
         {children}
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -221,12 +240,10 @@ export function EditorView({ documentId }: { documentId: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<
-    "saved" | "dirty" | "saving" | "error"
-  >("saved");
-  const [signState, setSignState] = useState<"idle" | "working" | "error">(
-    "idle",
+  const [saveState, setSaveState] = useState<"saved" | "dirty" | "saving" | "error">(
+    "saved",
   );
+  const [signState, setSignState] = useState<"idle" | "working" | "error">("idle");
   const [signError, setSignError] = useState<string | null>(null);
   const [state, dispatch] = useReducer(reducer, initialState);
 
@@ -280,9 +297,9 @@ export function EditorView({ documentId }: { documentId: string }) {
       } catch (error) {
         if (!cancelled) {
           setLoadError(
-            error instanceof Error
+            error instanceof ApiError
               ? error.message
-              : "No fue posible abrir el documento.",
+              : "No fue posible abrir el documento. Intente de nuevo.",
           );
         }
       } finally {
@@ -322,7 +339,7 @@ export function EditorView({ documentId }: { documentId: string }) {
     setSaveState("saving");
 
     try {
-      // Red de seguridad: nunca enviamos una firma fuera de la pagina.
+      // Red de seguridad: nunca enviamos una firma fuera de la página.
       await savePlacements(documentId, buildPayload());
       if (sequence === saveSeq.current) setSaveState("saved");
     } catch {
@@ -415,10 +432,7 @@ export function EditorView({ documentId }: { documentId: string }) {
       if (readOnly) return;
 
       const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
-      ) {
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) {
         return;
       }
 
@@ -428,18 +442,43 @@ export function EditorView({ documentId }: { documentId: string }) {
         return;
       }
 
-      if (
-        (event.key === "Delete" || event.key === "Backspace") &&
-        selectedId
-      ) {
+      if ((event.key === "Delete" || event.key === "Backspace") && selectedId) {
         event.preventDefault();
         removeSelected();
+        return;
+      }
+
+      if (
+        selectedId &&
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+      ) {
+        const current = state.items.find((item) => item.id === selectedId);
+        if (!current) return;
+
+        event.preventDefault();
+        const step = event.shiftKey ? 0.02 : 0.005;
+        const dx =
+          event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+        const dy =
+          event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+
+        dispatch({
+          type: "replace",
+          placement: {
+            ...current,
+            ...clampInsidePage({
+              ...toBox(current),
+              x: clamp(current.x + dx, 0, 1),
+              y: clamp(current.y + dy, 0, 1),
+            }),
+          },
+        });
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [readOnly, selectedId, removeSelected]);
+  }, [readOnly, selectedId, removeSelected, state.items]);
 
   const pageCount = documentData?.page_count ?? 1;
 
@@ -520,17 +559,19 @@ export function EditorView({ documentId }: { documentId: string }) {
     setSelectedId(copy.id);
   }
 
-  const pageWidth = Math.max(260, Math.min(viewerWidth || 640, 820)) * zoom;
+  // Ajustar ancho: 100 % equivale a la página encajada en el visor.
+  const fitWidth = Math.max(260, Math.min((viewerWidth || 640) - 48, 780));
+  const pageWidth = fitWidth * zoom;
 
   if (loading) {
     return (
       <div className="flex min-h-dvh flex-col">
         <SiteHeader active="documents" />
         <CenteredPanel>
-          <span className="mx-auto grid size-11 place-items-center border border-line bg-mist">
+          <span className="mx-auto grid size-12 place-items-center rounded-full border border-line bg-wash">
             <RefreshIcon className="size-5 animate-spin text-ash" />
           </span>
-          <p className="mt-5 text-sm font-medium">Preparando el editor</p>
+          <p className="mt-5 font-display text-lg font-medium">Preparando el editor</p>
           <p className="mt-1.5 text-xs leading-relaxed text-ash">
             Cargando el documento y sus firmas…
           </p>
@@ -544,14 +585,17 @@ export function EditorView({ documentId }: { documentId: string }) {
       <div className="flex min-h-dvh flex-col">
         <SiteHeader active="documents" />
         <CenteredPanel>
-          <p className="text-sm font-medium">No se pudo abrir el documento</p>
+          <p className="font-display text-lg font-medium">
+            No se pudo abrir el documento
+          </p>
           <p className="mt-2 text-xs leading-relaxed text-ash">
             {loadError ?? "El documento no está disponible."}
           </p>
           <Link
             href="/documents"
-            className={buttonClasses({ className: "mt-6 h-9 px-4 text-xs" })}
+            className={buttonClasses({ className: "mt-6", size: "sm" })}
           >
+            <ArrowLeft className="size-3.5" />
             Volver a documentos
           </Link>
         </CenteredPanel>
@@ -560,39 +604,43 @@ export function EditorView({ documentId }: { documentId: string }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-mist/20">
+    <div className="flex min-h-dvh flex-col bg-wash/25">
       <SiteHeader active="documents" />
 
       <div className="border-b border-line bg-paper">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-6">
+        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 lg:px-6">
           <div className="flex min-w-0 items-center gap-4">
             <Link
               href="/documents"
-              className="font-mono text-[10px] uppercase tracking-[0.16em] text-ash transition-colors hover:text-ink"
+              className="inline-flex shrink-0 items-center gap-1.5 text-xs text-ash transition-colors hover:text-ink"
             >
-              ← Documentos
+              <ArrowLeft className="size-3.5" />
+              Documentos
             </Link>
+            <span aria-hidden="true" className="hidden h-6 w-px bg-line sm:block" />
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">
+              <h1 className="truncate font-display text-base font-medium">
                 {documentData.original_filename}
-              </p>
-              <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-ash">
-                {documentData.page_count} páginas · {formatBytes(documentData.size_bytes)}
+              </h1>
+              <p className="mt-0.5 text-[11px] text-ash">
+                {documentData.page_count}{" "}
+                {documentData.page_count === 1 ? "página" : "páginas"} ·{" "}
+                {formatBytes(documentData.size_bytes)}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             {locked ? (
-              <span className="inline-flex items-center gap-1.5 border border-ink bg-ink px-2 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-paper">
-                <span className="size-1.5 bg-paper" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 rounded-[2px] bg-seal px-2.5 py-1 text-[11px] font-medium text-paper">
+                <LockIcon className="size-3.5" />
                 Firmado
               </span>
             ) : (
               <SaveStatus state={saveState} onRetry={() => void persist()} />
             )}
 
-            <div className="flex items-center border border-line">
+            <div className="flex items-center rounded-[3px] border border-line bg-paper">
               <button
                 type="button"
                 onClick={() => dispatch({ type: "undo" })}
@@ -619,10 +667,7 @@ export function EditorView({ documentId }: { documentId: string }) {
               href={documentFileUrl(documentId)}
               target="_blank"
               rel="noreferrer"
-              className={buttonClasses({
-                variant: "secondary",
-                className: "h-9 px-3 text-xs",
-              })}
+              className={buttonClasses({ variant: "secondary", size: "sm" })}
             >
               Ver PDF
             </a>
@@ -630,13 +675,11 @@ export function EditorView({ documentId }: { documentId: string }) {
         </div>
       </div>
 
-      <main className="flex-1">
-        <div className="mx-auto grid max-w-[1500px] gap-4 px-4 py-4 lg:grid-cols-[132px_minmax(0,1fr)_300px] lg:px-6">
+      <main id="contenido" tabIndex={-1} className="flex-1">
+        <div className="mx-auto grid max-w-[1500px] gap-4 px-4 py-4 lg:grid-cols-[128px_minmax(0,1fr)_312px] lg:px-6">
           <aside className="hidden lg:block">
             <div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto pr-1">
-              <p className="mb-2 font-mono text-[9px] uppercase tracking-[0.18em] text-ash">
-                Páginas
-              </p>
+              <p className="mb-2 text-xs text-ash">Páginas</p>
               <div className="space-y-2">
                 {Array.from({ length: pageCount }, (_, index) => index + 1).map(
                   (number) => (
@@ -656,7 +699,7 @@ export function EditorView({ documentId }: { documentId: string }) {
 
           <section className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center border border-line bg-paper">
+              <div className="flex items-center rounded-[3px] border border-line bg-paper">
                 <button
                   type="button"
                   onClick={() => setPage((current) => Math.max(current - 1, 1))}
@@ -664,30 +707,26 @@ export function EditorView({ documentId }: { documentId: string }) {
                   className={toolbarButton}
                   aria-label="Página anterior"
                 >
-                  ←
+                  <ChevronLeft className="size-4" />
                 </button>
                 <span className="min-w-16 px-2 text-center font-mono text-[11px] tabular-nums">
                   {page} / {pageCount}
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setPage((current) => Math.min(current + 1, pageCount))
-                  }
+                  onClick={() => setPage((current) => Math.min(current + 1, pageCount))}
                   disabled={page >= pageCount}
                   className={toolbarButton}
                   aria-label="Página siguiente"
                 >
-                  →
+                  <ChevronRight className="size-4" />
                 </button>
               </div>
 
-              <div className="flex items-center border border-line bg-paper">
+              <div className="flex items-center rounded-[3px] border border-line bg-paper">
                 <button
                   type="button"
-                  onClick={() =>
-                    setZoom((current) => Math.max(0.5, current - 0.25))
-                  }
+                  onClick={() => setZoom((current) => Math.max(0.5, current - 0.25))}
                   disabled={zoom <= 0.5}
                   className={toolbarButton}
                   aria-label="Reducir zoom"
@@ -699,9 +738,7 @@ export function EditorView({ documentId }: { documentId: string }) {
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setZoom((current) => Math.min(2.5, current + 0.25))
-                  }
+                  onClick={() => setZoom((current) => Math.min(2.5, current + 0.25))}
                   disabled={zoom >= 2.5}
                   className={toolbarButton}
                   aria-label="Ampliar zoom"
@@ -711,16 +748,16 @@ export function EditorView({ documentId }: { documentId: string }) {
                 <button
                   type="button"
                   onClick={() => setZoom(1)}
-                  className="cursor-pointer border-l border-line px-2 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ash hover:bg-mist hover:text-ink"
+                  className="cursor-pointer border-l border-line px-2.5 py-1.5 text-[11px] text-ash transition-colors hover:bg-wash hover:text-ink"
                 >
-                  Ajustar
+                  Ajustar ancho
                 </button>
               </div>
             </div>
 
             <div
               ref={viewerRef}
-              className="min-h-[62vh] overflow-auto border border-line bg-mist/50 p-4 lg:p-6"
+              className="min-h-[62vh] overflow-auto rounded-[4px] border border-line bg-wash/60 p-4 lg:p-6"
             >
               <PdfPageSurface pdf={pdf} pageNumber={page} cssWidth={pageWidth}>
                 {currentPlacements.map((placement) => {
@@ -739,9 +776,7 @@ export function EditorView({ documentId }: { documentId: string }) {
                       locked={readOnly}
                       onSelect={() => setSelectedId(placement.id)}
                       onBegin={() => dispatch({ type: "begin" })}
-                      onDraft={(next) =>
-                        dispatch({ type: "draft", placement: next })
-                      }
+                      onDraft={(next) => dispatch({ type: "draft", placement: next })}
                       onCommit={() => dispatch({ type: "finish" })}
                     />
                   );
@@ -749,18 +784,29 @@ export function EditorView({ documentId }: { documentId: string }) {
               </PdfPageSurface>
             </div>
 
-            <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-ash">
-              {locked
-                ? "Documento firmado · solo lectura"
-                : "Arrastre la firma para moverla · use el tirador inferior derecho para redimensionar"}
+            <p className="mt-2 flex items-center gap-2 text-xs text-ash">
+              {locked ? (
+                <>
+                  <LockIcon className="size-3.5 text-seal" />
+                  Documento firmado. La versión original se conserva intacta.
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true" className="text-seal">
+                    ×
+                  </span>
+                  Arrastre la firma para moverla. Use el tirador inferior derecho para
+                  redimensionar y las flechas del teclado para ajustar.
+                </>
+              )}
             </p>
           </section>
 
           <aside className="space-y-4">
-            <section className="border border-line bg-paper">
+            <section className="overflow-hidden rounded-[4px] border border-line bg-paper">
               <header className="flex items-center justify-between border-b border-line px-4 py-3">
-                <h2 className="text-sm font-medium">Documento</h2>
-                <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ash">
+                <h2 className="font-sans text-sm font-medium">Documento</h2>
+                <span className="text-[11px] text-ash">
                   {locked ? "Firmado" : busy ? "Procesando" : "Borrador"}
                 </span>
               </header>
@@ -768,17 +814,16 @@ export function EditorView({ documentId }: { documentId: string }) {
               {locked ? (
                 <div className="space-y-3 p-4">
                   <p className="text-xs leading-relaxed text-ash">
-                    El documento está firmado y ya no se puede editar. La versión
-                    firmada incluye una hoja de constancia con los hashes.
+                    El documento está firmado y ya no se puede editar. La versión firmada
+                    incluye una hoja de constancia con los hashes.
                   </p>
                   <a
                     href={signedDocumentFileUrl(documentId)}
                     target="_blank"
                     rel="noreferrer"
-                    className={buttonClasses({
-                      className: "h-9 w-full px-3 text-xs",
-                    })}
+                    className={buttonClasses({ className: "w-full", size: "sm" })}
                   >
+                    <DownloadIcon className="size-3.5" />
                     Descargar firmado
                   </a>
                   <a
@@ -787,7 +832,8 @@ export function EditorView({ documentId }: { documentId: string }) {
                     rel="noreferrer"
                     className={buttonClasses({
                       variant: "secondary",
-                      className: "h-9 w-full px-3 text-xs",
+                      className: "w-full",
+                      size: "sm",
                     })}
                   >
                     Ver original
@@ -796,16 +842,17 @@ export function EditorView({ documentId }: { documentId: string }) {
               ) : (
                 <div className="space-y-3 p-4">
                   <p className="text-xs leading-relaxed text-ash">
-                    Al finalizar, las firmas se estampan sobre el PDF y se agrega
-                    una hoja de constancia con los hashes.
+                    Al finalizar, las firmas se estampan sobre el PDF y se agrega una hoja
+                    de constancia con los hashes.
                   </p>
                   <button
                     type="button"
                     onClick={() => void finalize()}
                     disabled={readOnly || state.items.length === 0}
                     className={buttonClasses({
-                      className:
-                        "h-9 w-full px-3 text-xs disabled:pointer-events-none disabled:opacity-40",
+                      variant: "seal",
+                      className: "w-full",
+                      size: "sm",
                     })}
                   >
                     {busy ? "Firmando…" : "Finalizar y firmar"}
@@ -816,7 +863,7 @@ export function EditorView({ documentId }: { documentId: string }) {
                     </p>
                   )}
                   {signError && (
-                    <p className="border border-line bg-mist px-3 py-2 text-[11px] leading-relaxed text-ink">
+                    <p className="rounded-[2px] border border-seal/35 bg-seal-wash/70 px-3 py-2 text-[11px] leading-relaxed text-seal-deep">
                       {signError}
                     </p>
                   )}
@@ -825,17 +872,15 @@ export function EditorView({ documentId }: { documentId: string }) {
             </section>
 
             {!locked && (
-              <SigningRequestPanel
-                documentId={documentId}
-                onSigned={handleSigned}
-              />
+              <SigningRequestPanel documentId={documentId} onSigned={handleSigned} />
             )}
-            <section className="border border-line bg-paper">
+
+            <section className="overflow-hidden rounded-[4px] border border-line bg-paper">
               <header className="flex items-center justify-between border-b border-line px-4 py-3">
-                <h2 className="text-sm font-medium">Firmas</h2>
+                <h2 className="font-sans text-sm font-medium">Firmas</h2>
                 <Link
                   href="/signatures"
-                  className="font-mono text-[9px] uppercase tracking-[0.14em] text-ash underline underline-offset-4 hover:text-ink"
+                  className="text-[11px] text-ash underline underline-offset-4 transition-colors hover:text-ink"
                 >
                   Administrar
                 </Link>
@@ -848,7 +893,7 @@ export function EditorView({ documentId }: { documentId: string }) {
                   </p>
                   <Link
                     href="/signatures"
-                    className="mt-3 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-ink underline underline-offset-4"
+                    className="mt-3 inline-flex items-center gap-1.5 text-[11px] text-ink underline underline-offset-4"
                   >
                     Crear una firma
                     <ArrowRight className="size-3.5" />
@@ -862,14 +907,14 @@ export function EditorView({ documentId }: { documentId: string }) {
                       type="button"
                       onClick={() => addSignature(signature)}
                       disabled={readOnly}
-                      className="group flex w-full cursor-pointer items-center gap-3 border border-transparent p-1.5 text-left transition-colors hover:border-line hover:bg-mist/60 disabled:pointer-events-none disabled:opacity-40"
+                      className="group flex w-full cursor-pointer items-center gap-3 rounded-[3px] border border-transparent p-1.5 text-left transition-colors hover:border-line hover:bg-wash/60 disabled:pointer-events-none disabled:opacity-40"
                       title={
                         readOnly
                           ? "El documento ya está finalizado"
                           : "Colocar en la página actual"
                       }
                     >
-                      <span className="flex h-12 w-20 shrink-0 items-center justify-center border border-line bg-mist/60 p-1">
+                      <span className="flex h-12 w-20 shrink-0 items-center justify-center rounded-[2px] border border-line bg-white p-1">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={signatureFileUrl(signature.id)}
@@ -881,7 +926,7 @@ export function EditorView({ documentId }: { documentId: string }) {
                         <span className="block truncate text-xs font-medium">
                           {signature.name}
                         </span>
-                        <span className="mt-0.5 block font-mono text-[9px] uppercase tracking-[0.12em] text-ash">
+                        <span className="mt-0.5 block font-mono text-[9px] text-ash">
                           {signature.width}×{signature.height}
                         </span>
                       </span>
@@ -892,18 +937,16 @@ export function EditorView({ documentId }: { documentId: string }) {
               )}
             </section>
 
-            <section className="border border-line bg-paper">
+            <section className="overflow-hidden rounded-[4px] border border-line bg-paper">
               <header className="flex items-center justify-between border-b border-line px-4 py-3">
-                <h2 className="text-sm font-medium">Capa seleccionada</h2>
-                <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ash">
-                  Página {page}
-                </span>
+                <h2 className="font-sans text-sm font-medium">Firma seleccionada</h2>
+                <span className="text-[11px] text-ash">Página {page}</span>
               </header>
 
               {selected && selectedSignature ? (
                 <div className="space-y-4 p-4">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-12 w-20 shrink-0 items-center justify-center border border-line bg-mist/60 p-1">
+                    <span className="flex h-12 w-20 shrink-0 items-center justify-center rounded-[2px] border border-line bg-white p-1">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={signatureFileUrl(selectedSignature.id)}
@@ -912,11 +955,12 @@ export function EditorView({ documentId }: { documentId: string }) {
                       />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-medium">
+                      <p className="truncate font-display text-sm font-medium">
                         {selectedSignature.name}
                       </p>
-                      <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ash">
-                        Pág. {selected.page_number} · {Math.round(selected.width * 100)}% ancho
+                      <p className="mt-0.5 text-[11px] text-ash">
+                        Pág. {selected.page_number} · {Math.round(selected.width * 100)} %
+                        del ancho
                       </p>
                     </div>
                   </div>
@@ -928,8 +972,8 @@ export function EditorView({ documentId }: { documentId: string }) {
                       disabled={readOnly}
                       className={buttonClasses({
                         variant: "secondary",
-                        className:
-                          "h-9 px-2 text-[11px] disabled:pointer-events-none disabled:opacity-40",
+                        className: "text-[11px]",
+                        size: "sm",
                       })}
                     >
                       <RefreshIcon className="size-3.5 -scale-x-100" />
@@ -941,8 +985,8 @@ export function EditorView({ documentId }: { documentId: string }) {
                       disabled={readOnly}
                       className={buttonClasses({
                         variant: "secondary",
-                        className:
-                          "h-9 px-2 text-[11px] disabled:pointer-events-none disabled:opacity-40",
+                        className: "text-[11px]",
+                        size: "sm",
                       })}
                     >
                       <RefreshIcon className="size-3.5" />
@@ -954,8 +998,8 @@ export function EditorView({ documentId }: { documentId: string }) {
                       disabled={readOnly}
                       className={buttonClasses({
                         variant: "secondary",
-                        className:
-                          "h-9 px-2 text-[11px] disabled:pointer-events-none disabled:opacity-40",
+                        className: "text-[11px]",
+                        size: "sm",
                       })}
                     >
                       <CopyIcon className="size-3.5" />
@@ -967,8 +1011,8 @@ export function EditorView({ documentId }: { documentId: string }) {
                       disabled={readOnly}
                       className={buttonClasses({
                         variant: "secondary",
-                        className:
-                          "h-9 px-2 text-[11px] disabled:pointer-events-none disabled:opacity-40",
+                        className: "text-[11px]",
+                        size: "sm",
                       })}
                     >
                       <TrashIcon className="size-3.5" />
@@ -979,18 +1023,16 @@ export function EditorView({ documentId }: { documentId: string }) {
               ) : (
                 <p className="p-4 text-xs leading-relaxed text-ash">
                   Seleccione una firma sobre el documento para moverla, girarla,
-                  duplicarla o eliminarla.
+                  duplicarla o eliminarla. Las flechas del teclado la ajustan.
                 </p>
               )}
             </section>
 
-            <section className="border border-line bg-mist/40 p-4">
-              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-ash">
-                Guardado automático
-              </p>
+            <section className="rounded-[4px] border border-line bg-wash/45 p-4">
+              <p className="text-xs font-medium">Guardado automático</p>
               <p className="mt-1.5 text-xs leading-relaxed text-ash">
-                Cada cambio de posición se guarda solo. Las coordenadas son
-                relativas a la página, así que se mantienen al cambiar el zoom.
+                Cada cambio de posición se guarda solo. Las coordenadas son relativas a
+                la página, así que se mantienen al cambiar el zoom.
               </p>
             </section>
           </aside>
