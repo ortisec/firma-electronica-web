@@ -16,3 +16,7 @@ class UnsupportedFileTypeError(DomainError):
 
 class InvalidImageError(DomainError):
     pass
+
+
+class InvalidPlacementError(DomainError):
+    pass

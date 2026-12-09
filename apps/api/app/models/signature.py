@@ -16,6 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.placement import Placement
     from app.models.tenant import Tenant
     from app.models.user import User
 
@@ -58,3 +59,6 @@ class Signature(Base):
 
     tenant: Mapped["Tenant"] = relationship(back_populates="signatures")
     owner: Mapped["User"] = relationship(back_populates="signatures")
+    placements: Mapped[list["Placement"]] = relationship(
+        back_populates="signature", cascade="all, delete-orphan"
+    )

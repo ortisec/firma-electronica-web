@@ -19,6 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.placement import Placement
     from app.models.tenant import Tenant
     from app.models.user import User
 
@@ -29,9 +30,7 @@ DOCUMENT_STATUS_FAILED = "failed"
 
 class Document(Base):
     __tablename__ = "documents"
-    __table_args__ = (
-        Index("ix_documents_tenant_created", "tenant_id", "created_at"),
-    )
+    __table_args__ = (Index("ix_documents_tenant_created", "tenant_id", "created_at"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -66,14 +65,15 @@ class Document(Base):
     versions: Mapped[list["DocumentVersion"]] = relationship(
         back_populates="document", cascade="all, delete-orphan", order_by="DocumentVersion.version"
     )
+    placements: Mapped[list["Placement"]] = relationship(
+        back_populates="document", cascade="all, delete-orphan"
+    )
 
 
 class DocumentVersion(Base):
     __tablename__ = "document_versions"
     __table_args__ = (
-        UniqueConstraint(
-            "document_id", "version", name="uq_document_versions_document_version"
-        ),
+        UniqueConstraint("document_id", "version", name="uq_document_versions_document_version"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
