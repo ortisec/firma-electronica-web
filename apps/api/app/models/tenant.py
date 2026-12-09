@@ -9,6 +9,7 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.document import Document
+    from app.models.signature import Signature
     from app.models.user import User
 
 
@@ -26,3 +27,4 @@ class Tenant(Base):
         back_populates="tenant", cascade="all, delete-orphan"
     )
     documents: Mapped[list["Document"]] = relationship(back_populates="tenant")
+    signatures: Mapped[list["Signature"]] = relationship(back_populates="tenant")

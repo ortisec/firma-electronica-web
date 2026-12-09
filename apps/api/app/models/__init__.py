@@ -4,7 +4,8 @@ Importar cada modulo aqui garantiza que Alembic descubra todas las tablas.
 """
 
 from app.models.document import Document, DocumentVersion
+from app.models.signature import Signature
 from app.models.tenant import Tenant
 from app.models.user import User
 
-__all__ = ["Document", "DocumentVersion", "Tenant", "User"]
+__all__ = ["Document", "DocumentVersion", "Signature", "Tenant", "User"]

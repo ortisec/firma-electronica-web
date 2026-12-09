@@ -12,3 +12,7 @@ class FileTooLargeError(DomainError):
 
 class UnsupportedFileTypeError(DomainError):
     pass
+
+
+class InvalidImageError(DomainError):
+    pass
