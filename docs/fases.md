@@ -1,0 +1,114 @@
+# Plan por fases
+
+Cada fase termina con una verificación manual concreta y uno o varios commits
+pequeños. Ninguna fase depende de código que aún no exista.
+
+## Fase 0 · Bootstrap
+
+**Objetivo:** dejar el monorepo, los contenedores y el entorno listos.
+
+Entregables:
+
+- Estructura `apps/api`, `apps/web`, `infra`, `docs`, `scripts`.
+- `compose.yaml` con PostgreSQL, Redis, MinIO, API y Web.
+- Dockerfiles multi-stage y archivos de entorno de ejemplo.
+- Endpoint `/health` y pantalla inicial monocromática.
+
+Verificación:
+
+```bash
+docker compose up --build
+curl http://localhost:8000/health
+```
+
+Debe responder `{"status":"ok"}` y la web debe cargar en `http://localhost:3000`.
+
+## Fase 1 · Documentos
+
+**Objetivo:** subir un PDF, guardarlo de forma inmutable y listarlo.
+
+Entregables:
+
+- Tablas `tenants`, `users`, `documents`, `document_versions` con migración.
+- Abstracción de almacenamiento local/S3 y bucket de MinIO.
+- Endpoints `POST/GET /api/v1/documents` y descarga del original.
+- Validación de tipo, tamaño y estructura del PDF; hash SHA-256.
+- Interfaz de carga con arrastrar y soltar, progreso y tabla de documentos.
+
+Verificación:
+
+1. Subir un PDF desde `/documents`.
+2. Comprobar que aparece con páginas, tamaño y fecha.
+3. Descargar el original y verificar que el SHA-256 coincide.
+4. Reiniciar los contenedores y comprobar que el documento persiste.
+
+## Fase 2 · Firmas
+
+**Objetivo:** crear y reutilizar firmas.
+
+Entregables:
+
+- Tabla `signatures` y endpoints de biblioteca.
+- Lienzo de dibujo con puntero/táctil, limpieza y transparencia.
+- Carga de imagen con recorte, eliminación de fondo y vista previa.
+- Selección de firma activa en el editor.
+
+Verificación: crear una firma dibujada, recargar la página y confirmar que sigue
+disponible; subir una foto de firma y comprobar el fondo transparente.
+
+## Fase 3 · Editor de posición
+
+**Objetivo:** colocar la firma con precisión.
+
+Entregables:
+
+- Visor pdf.js con navegación, zoom y miniaturas.
+- Capa de superposición para mover, redimensionar, rotar, duplicar y eliminar.
+- Coordenadas normalizadas (0–1) independientes del zoom y del tamaño de página.
+- Autoguardado del layout, deshacer/rehacer y aviso de cambios sin guardar.
+- Tabla `placements` y guardado masivo.
+
+Verificación: colocar dos firmas en páginas distintas, recargar y comprobar que
+quedan en el mismo lugar con distinto zoom.
+
+## Fase 4 · Estampado y evidencia
+
+**Objetivo:** generar el PDF firmado.
+
+Entregables:
+
+- Servicio PDF (pypdf + Pillow + reportlab) con manejo de rotación y `CropBox`.
+- Worker de Celery que estampa y genera la página de evidencia.
+- Nueva versión firmada, hash, descarga y registro de auditoría encadenado.
+- Estado del documento y errores de procesamiento.
+
+Verificación: finalizar un documento, descargar el firmado, revisar la firma en su
+posición y comprobar la página de evidencia con los hashes.
+
+## Fase 5 · Flujo de firma
+
+**Objetivo:** firmar sin pertenecer a la organización.
+
+Entregables:
+
+- `signing_requests` con token de un solo uso, expiración y estados.
+- Correo transaccional (SMTP/Mailpit) y enlaces públicos `/sign/[token]`.
+- Estados: invitado, visto, firmado, rechazado.
+- Integración de autenticación JWT/OIDC con el sistema padre.
+
+Verificación: enviar un enlace, abrirlo en una ventana privada, firmar y confirmar
+que el token no se puede reutilizar.
+
+## Fase 6 · Endurecimiento
+
+**Objetivo:** preparar producción.
+
+Entregables:
+
+- Pruebas unitarias de geometría y PDF, integración de API y E2E del editor.
+- Rate limiting, límites de subida, validación de contenido y antivirus opcional.
+- Logs estructurados, métricas, healthchecks y backups.
+- Proxy Nginx, variables de producción y guía de despliegue.
+
+Verificación: suite de pruebas en verde y despliegue reproducible con
+`docker compose -f compose.yaml -f compose.prod.yaml up -d --build`.

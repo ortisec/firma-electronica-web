@@ -1,1 +1,91 @@
-# firma-electronica-web
+# Firma Electrónica Web
+
+Módulo de firma electrónica simple para estampar firmas (dibujadas o cargadas como
+imagen) sobre documentos PDF en la posición exacta que el usuario elija.
+
+El proyecto está pensado como un **módulo independiente** de una aplicación mayor:
+expone su propia API, guarda sus propios datos y se integra por JWT/OIDC.
+
+## Stack
+
+| Capa        | Tecnología                                              |
+| ----------- | ------------------------------------------------------- |
+| Frontend    | Next.js (App Router), React, TypeScript y Tailwind CSS   |
+| Backend     | FastAPI, SQLAlchemy 2, Alembic y Pydantic v2             |
+| PDF         | pypdf, Pillow y reportlab                                |
+| Datos       | PostgreSQL 16                                            |
+| Cola        | Redis 7 + Celery                                         |
+| Archivos    | MinIO (S3) con abstracción para almacenamiento local     |
+| Contenedores| Docker y Docker Compose                                  |
+
+## Estado actual
+
+- [ ] Fase 0 · Estructura, Docker y entorno de desarrollo
+- [ ] Fase 1 · Carga y listado de documentos PDF
+- [ ] Fase 2 · Biblioteca de firmas
+- [ ] Fase 3 · Editor de posición
+- [ ] Fase 4 · Estampado y evidencia
+- [ ] Fase 5 · Enlaces de firma y correo
+- [ ] Fase 6 · Endurecimiento y despliegue
+
+El detalle de cada fase, sus criterios de aceptación y las verificaciones manuales
+están en [`docs/fases.md`](docs/fases.md).
+
+## Inicio rápido
+
+### Docker (recomendado)
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+- Web: <http://localhost:3000>
+- API y documentación: <http://localhost:8000/docs>
+- Consola de MinIO: <http://localhost:9001>
+
+### Desarrollo local
+
+Backend:
+
+```bash
+cd apps/api
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+cp ../../.env.example .env       # ajusta DATABASE_URL y S3_ENDPOINT_URL a localhost
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+Frontend:
+
+```bash
+cd apps/web
+npm install
+npm run dev
+```
+
+> Para desarrollo sin MinIO usa `STORAGE_BACKEND=local` en el `.env` del API.
+
+## Estructura
+
+```
+apps/api     Servicio FastAPI (monolito modular por dominios)
+apps/web     Aplicación Next.js con Tailwind CSS
+packages/    Cliente SDK generado a partir del OpenAPI (futuro)
+infra/       Dockerfiles, Compose, Nginx e init de base de datos
+docs/        Arquitectura, fases y decisiones
+scripts/     Utilidades de desarrollo
+```
+
+## Convención de commits
+
+Se usa [Conventional Commits](https://www.conventionalcommits.org/):
+
+- `feat(api): ...` nueva funcionalidad
+- `fix(web): ...` corrección de errores
+- `docs: ...` documentación
+- `chore: ...` configuración o mantenimiento
+- `test: ...` pruebas
+- `refactor: ...` cambios sin alterar comportamiento
