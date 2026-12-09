@@ -71,6 +71,8 @@ recorte elimina los márgenes vacíos y las firmas persisten y se pueden elimina
 
 ## Fase 3 · Editor de posición
 
+**Estado:** completada.
+
 **Objetivo:** colocar la firma con precisión.
 
 Entregables:
@@ -83,6 +85,16 @@ Entregables:
 
 Verificación: colocar dos firmas en páginas distintas, recargar y comprobar que
 quedan en el mismo lugar con distinto zoom.
+
+Verificado: el visor renderiza el PDF, las firmas se colocan por página y se
+mueven, redimensionan, giran, duplican y eliminan con deshacer/rehacer. El
+guardado automático persiste las coordenadas normalizadas y se mantienen tras
+recargar y al cambiar el zoom. La API rechaza posiciones fuera de la página,
+incluidas las de firmas giradas.
+
+Nota: las coordenadas `x`/`y` guardan la esquina de la caja sin girar; `width` y
+`height` son proporciones de la página. El cliente mantiene la caja girada dentro
+de los límites y el servidor valida la caja girada real.
 
 ## Fase 4 · Estampado y evidencia
 
