@@ -39,3 +39,26 @@ def test_inspect_pdf_rejects_non_pdf_data() -> None:
 def test_inspect_pdf_rejects_truncated_file() -> None:
     with pytest.raises(InvalidPdfError):
         inspect_pdf(b"%PDF-1.7\ncontenido incompleto")
+
+
+def test_inspect_pdf_rejects_javascript() -> None:
+    from pypdf.actions import JavaScript
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=595, height=842)
+    writer.add_open_action(JavaScript("app.alert('hola')"))
+    buffer = BytesIO()
+    writer.write(buffer)
+
+    with pytest.raises(InvalidPdfError, match="JavaScript"):
+        inspect_pdf(buffer.getvalue())
+
+
+def test_inspect_pdf_rejects_too_many_pages(monkeypatch) -> None:
+    from app.services import pdf
+
+    monkeypatch.setattr(pdf, "MAX_PAGES", 1)
+    data = build_pdf(pages=2)
+
+    with pytest.raises(InvalidPdfError, match="limite"):
+        inspect_pdf(data)

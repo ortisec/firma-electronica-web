@@ -28,3 +28,11 @@ class SigningError(DomainError):
 
 class InvalidSigningRequestError(DomainError):
     pass
+
+
+class AntivirusUnavailableError(DomainError):
+    pass
+
+
+class InfectedFileError(DomainError):
+    pass

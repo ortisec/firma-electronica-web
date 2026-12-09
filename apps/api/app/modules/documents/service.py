@@ -15,6 +15,7 @@ from app.core.exceptions import (
 from app.models import Document, DocumentVersion
 from app.models.audit import AUDIT_DOCUMENT_CREATED
 from app.services import audit
+from app.services.antivirus import scan_bytes
 from app.services.pdf import inspect_pdf
 from app.services.storage import Storage
 
@@ -60,6 +61,7 @@ async def create_document(
 ) -> Document:
     filename = _clean_filename(file.filename)
     data = await _read_limited(file, settings.max_upload_mb * 1024 * 1024)
+    await run_in_threadpool(scan_bytes, data, settings=settings)
     info = await run_in_threadpool(inspect_pdf, data)
 
     document_id = uuid.uuid4()
