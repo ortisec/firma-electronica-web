@@ -22,7 +22,7 @@ expone su propia API, guarda sus propios datos y se integra por JWT/OIDC.
 
 - [x] Fase 0 · Estructura, Docker y entorno de desarrollo
 - [x] Fase 1 · Carga y listado de documentos PDF
-- [ ] Fase 2 · Biblioteca de firmas
+- [x] Fase 2 · Biblioteca de firmas
 - [ ] Fase 3 · Editor de posición
 - [ ] Fase 4 · Estampado y evidencia
 - [ ] Fase 5 · Enlaces de firma y correo

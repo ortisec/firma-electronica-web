@@ -52,6 +52,8 @@ los contenedores.
 
 ## Fase 2 · Firmas
 
+**Estado:** completada.
+
 **Objetivo:** crear y reutilizar firmas.
 
 Entregables:
@@ -63,6 +65,9 @@ Entregables:
 
 Verificación: crear una firma dibujada, recargar la página y confirmar que sigue
 disponible; subir una foto de firma y comprobar el fondo transparente.
+
+Verificado: el lienzo y la carga de imagen guardan PNG con transparencia, el
+recorte elimina los márgenes vacíos y las firmas persisten y se pueden eliminar.
 
 ## Fase 3 · Editor de posición
 
