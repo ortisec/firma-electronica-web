@@ -5,6 +5,8 @@ pequeños. Ninguna fase depende de código que aún no exista.
 
 ## Fase 0 · Bootstrap
 
+**Estado:** completada.
+
 **Objetivo:** dejar el monorepo, los contenedores y el entorno listos.
 
 Entregables:
@@ -25,6 +27,8 @@ Debe responder `{"status":"ok"}` y la web debe cargar en `http://localhost:3000`
 
 ## Fase 1 · Documentos
 
+**Estado:** completada.
+
 **Objetivo:** subir un PDF, guardarlo de forma inmutable y listarlo.
 
 Entregables:
@@ -41,6 +45,10 @@ Verificación:
 2. Comprobar que aparece con páginas, tamaño y fecha.
 3. Descargar el original y verificar que el SHA-256 coincide.
 4. Reiniciar los contenedores y comprobar que el documento persiste.
+
+Verificado en desarrollo y en el stack de producción con Nginx: la carga, el
+listado y la descarga conservan el mismo SHA-256, incluso después de reiniciar
+los contenedores.
 
 ## Fase 2 · Firmas
 

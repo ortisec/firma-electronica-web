@@ -20,8 +20,8 @@ expone su propia API, guarda sus propios datos y se integra por JWT/OIDC.
 
 ## Estado actual
 
-- [ ] Fase 0 · Estructura, Docker y entorno de desarrollo
-- [ ] Fase 1 · Carga y listado de documentos PDF
+- [x] Fase 0 · Estructura, Docker y entorno de desarrollo
+- [x] Fase 1 · Carga y listado de documentos PDF
 - [ ] Fase 2 · Biblioteca de firmas
 - [ ] Fase 3 · Editor de posición
 - [ ] Fase 4 · Estampado y evidencia
@@ -44,6 +44,15 @@ docker compose up --build
 - API y documentación: <http://localhost:8000/docs>
 - S3 compatible (SeaweedFS): <http://localhost:8333>
 - Explorador de archivos: <http://localhost:8888>
+
+### Producción
+
+```bash
+docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+```
+
+- Web y API a través de Nginx: <http://localhost>
+- Nginx enruta `/health` y `/api/` al API y el resto a la web.
 
 ### Desarrollo local
 
