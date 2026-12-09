@@ -12,9 +12,9 @@ services:
       dockerfile: ../../infra/docker/web.Dockerfile
       target: runner
       args:
-        NEXT_PUBLIC_API_URL: /api
+        NEXT_PUBLIC_API_URL: ""
     environment:
-      NEXT_PUBLIC_API_URL: /api
+      NEXT_PUBLIC_API_URL: ""
     volumes: []
 
   proxy:
