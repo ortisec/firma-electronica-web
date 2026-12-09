@@ -24,7 +24,7 @@ expone su propia API, guarda sus propios datos y se integra por JWT/OIDC.
 - [x] Fase 1 · Carga y listado de documentos PDF
 - [x] Fase 2 · Biblioteca de firmas
 - [x] Fase 3 · Editor de posición
-- [ ] Fase 4 · Estampado y evidencia
+- [x] Fase 4 · Estampado y evidencia
 - [ ] Fase 5 · Enlaces de firma y correo
 - [ ] Fase 6 · Endurecimiento y despliegue
 
@@ -44,6 +44,7 @@ docker compose up --build
 - API y documentación: <http://localhost:8000/docs>
 - S3 compatible (SeaweedFS): <http://localhost:8333>
 - Explorador de archivos: <http://localhost:8888>
+- Worker de firma (Celery): estampa los PDF en segundo plano, sin puerto.
 
 ### Producción
 

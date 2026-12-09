@@ -98,6 +98,8 @@ de los límites y el servidor valida la caja girada real.
 
 ## Fase 4 · Estampado y evidencia
 
+**Estado:** completada.
+
 **Objetivo:** generar el PDF firmado.
 
 Entregables:
@@ -109,6 +111,12 @@ Entregables:
 
 Verificación: finalizar un documento, descargar el firmado, revisar la firma en su
 posición y comprobar la página de evidencia con los hashes.
+
+Verificado: `POST /documents/{id}/sign` encola el trabajo en Celery, el worker
+estampa las firmas sobre cada página y agrega una hoja de constancia con el hash
+original, el hash del contenido firmado y el eslabón de auditoría. La versión
+firmada se descarga con su SHA-256 en la cabecera y la auditoría encadenada
+verifica correctamente. Un documento firmado queda en solo lectura en el editor.
 
 ## Fase 5 · Flujo de firma
 
