@@ -120,6 +120,8 @@ verifica correctamente. Un documento firmado queda en solo lectura en el editor.
 
 ## Fase 5 · Flujo de firma
 
+**Estado:** completada.
+
 **Objetivo:** firmar sin pertenecer a la organización.
 
 Entregables:
@@ -131,6 +133,13 @@ Entregables:
 
 Verificación: enviar un enlace, abrirlo en una ventana privada, firmar y confirmar
 que el token no se puede reutilizar.
+
+Verificado: el editor envía solicitudes por correo (capturado en Mailpit), el
+firmante abre el enlace público, revisa el documento con las firmas preparadas,
+firma o rechaza, y el token queda inutilizado. El documento firmado desde el
+enlace registra la identidad del firmante en la constancia y en la auditoría.
+Reenviar rota el token y el anterior responde 404. La validación JWT con JWKS
+está cubierta por pruebas y documentada en [`integracion.md`](integracion.md).
 
 ## Fase 6 · Endurecimiento
 

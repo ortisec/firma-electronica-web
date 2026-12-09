@@ -25,11 +25,12 @@ expone su propia API, guarda sus propios datos y se integra por JWT/OIDC.
 - [x] Fase 2 · Biblioteca de firmas
 - [x] Fase 3 · Editor de posición
 - [x] Fase 4 · Estampado y evidencia
-- [ ] Fase 5 · Enlaces de firma y correo
+- [x] Fase 5 · Enlaces de firma y correo
 - [ ] Fase 6 · Endurecimiento y despliegue
 
 El detalle de cada fase, sus criterios de aceptación y las verificaciones manuales
-están en [`docs/fases.md`](docs/fases.md).
+están en [`docs/fases.md`](docs/fases.md). La autenticación JWT/OIDC, los enlaces
+públicos y el correo se describen en [`docs/integracion.md`](docs/integracion.md).
 
 ## Inicio rápido
 
@@ -44,7 +45,16 @@ docker compose up --build
 - API y documentación: <http://localhost:8000/docs>
 - S3 compatible (SeaweedFS): <http://localhost:8333>
 - Explorador de archivos: <http://localhost:8888>
+- Correo de desarrollo (Mailpit): <http://localhost:8025>
 - Worker de firma (Celery): estampa los PDF en segundo plano, sin puerto.
+
+### Flujo de firma con enlace
+
+1. Suba un PDF en `/documents` y ábralo con **Firmar**.
+2. Coloque y ajuste las firmas; no hace falta finalizar el documento.
+3. En **Solicitudes de firma**, indique el correo del firmante y envíe el enlace.
+4. El firmante abre el correo (en Mailpit durante el desarrollo) y firma o rechaza.
+5. La versión firmada queda disponible desde el editor y la tabla de documentos.
 
 ### Producción
 
